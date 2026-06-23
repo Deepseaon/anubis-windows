@@ -6,7 +6,7 @@ package xess
 import (
 	"embed"
 	"net/http"
-	"path/filepath"
+	"path"
 
 	"github.com/TecharoHQ/anubis"
 	"github.com/TecharoHQ/anubis/internal"
@@ -25,7 +25,9 @@ func init() {
 
 	//goland:noinspection GoBoolExpressions
 	if anubis.Version != "devel" {
-		URL = filepath.Join(filepath.Dir(URL), "xess.min.css")
+		// URLs always use forward slashes; filepath.Join would produce
+		// backslashes on Windows
+		URL = path.Join(path.Dir(URL), "xess.min.css")
 	}
 
 	URL = URL + "?cachebuster=" + anubis.Version

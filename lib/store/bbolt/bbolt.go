@@ -180,6 +180,12 @@ func (s *Store) IsPersistent() bool {
 	return true
 }
 
+// Close releases the underlying bbolt database. This matters on Windows, where
+// the memory-mapped database file cannot be removed while it is still open.
+func (s *Store) Close() error {
+	return s.bdb.Close()
+}
+
 func (s *Store) cleanupThread(ctx context.Context) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()

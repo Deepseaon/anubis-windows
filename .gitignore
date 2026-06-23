@@ -22,3 +22,9 @@ node_modules
 doc/VERSION
 
 web/static/locales/*.json
+
+# Windows port: build outputs and assembled release artifacts
+/var/
+/dist/
+*.exe
+*.zip

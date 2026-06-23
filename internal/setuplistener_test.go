@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -143,6 +144,14 @@ func TestSetupListener(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			// The unix:// URL form embeds an absolute path; on Windows that
+			// path begins with a drive letter (C:\...) which url.Parse rejects
+			// as an invalid port. The plain "unix" network form below still
+			// exercises AF_UNIX binding on Windows.
+			if runtime.GOOS == "windows" && tt.name == "simple unix" {
+				t.Skip("unix:// URL form is incompatible with Windows drive-letter paths")
+			}
+
 			ln, socketURL, err := SetupListener(tt.network, tt.address, tt.socketMode)
 			switch {
 			case tt.wantErr && err == nil:
@@ -159,7 +168,10 @@ func TestSetupListener(t *testing.T) {
 				t.Errorf("SetupListener(%q, %q, %q) should have returned a URL with prefix %q but got: %q", tt.network, tt.address, tt.socketMode, tt.socketURLPrefix, socketURL)
 			}
 
-			if tt.socketMode != "" {
+			// AF_UNIX sockets carry no POSIX permission bits on Windows, so
+			// SetupListener intentionally skips the chmod there; don't assert
+			// on the resulting file mode.
+			if tt.socketMode != "" && runtime.GOOS != "windows" {
 				mode, err := strconv.ParseUint(tt.socketMode, 8, 0)
 				if err != nil {
 					return

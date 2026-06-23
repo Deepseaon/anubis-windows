@@ -37,7 +37,7 @@ import (
 	"github.com/TecharoHQ/anubis/web"
 	"github.com/facebookgo/flagenv"
 	"github.com/google/uuid"
-	_ "github.com/joho/godotenv/autoload"
+	"github.com/joho/godotenv"
 	healthv1 "google.golang.org/grpc/health/grpc_health_v1"
 )
 
@@ -191,6 +191,15 @@ func makeReverseProxy(target string, targetSNI string, targetHost string, insecu
 }
 
 func main() {
+	// must run before .env loading and flag parsing: when started by the
+	// Windows Service Control Manager this switches the working directory
+	// from System32 to the executable's directory and sets up file logging
+	serviceInit()
+
+	// load .env explicitly instead of via godotenv/autoload so it happens
+	// after serviceInit has fixed up the working directory
+	_ = godotenv.Load()
+
 	flagenv.Parse()
 	flag.Parse()
 
@@ -229,6 +238,10 @@ func main() {
 	// install signal handler
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// when running as a Windows service, a Stop request from the service
+	// control manager cancels the same context as SIGTERM would
+	registerServiceStop(stop)
 
 	wg := new(sync.WaitGroup)
 
@@ -464,6 +477,7 @@ func main() {
 		log.Fatal(err)
 	}
 	wg.Wait()
+	serviceStopped()
 }
 
 func extractEmbedFS(fsys embed.FS, root string, destDir string) error {

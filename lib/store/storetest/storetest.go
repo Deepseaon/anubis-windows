@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"testing"
 	"time"
 
@@ -18,6 +19,13 @@ func Common(t *testing.T, f store.Factory, config json.RawMessage) {
 	s, err := f.Build(t.Context(), config)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	// Close the store before the test's temp dir is removed. On Windows a
+	// memory-mapped on-disk backend (bbolt) keeps the file locked until closed,
+	// which would otherwise make t.TempDir cleanup fail.
+	if closer, ok := s.(io.Closer); ok {
+		t.Cleanup(func() { closer.Close() })
 	}
 
 	for _, tt := range []struct {

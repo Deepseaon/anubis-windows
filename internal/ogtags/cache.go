@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -30,7 +29,7 @@ func (c *OGTagCache) GetOGTags(ctx context.Context, url *url.URL, originalHost s
 
 	// Fetch HTML content, passing the original host
 	doc, err := c.fetchHTMLDocumentWithCache(ctx, target, originalHost, cacheKey)
-	if errors.Is(err, syscall.ECONNREFUSED) {
+	if isConnRefused(err) {
 		slog.Debug("Connection refused, returning empty tags")
 		return nil, nil
 	} else if errors.Is(err, ErrOgHandled) {

@@ -1,5 +1,7 @@
 # Anubis
 
+> 🪟 **Windows / Windows Server 用户:这是带 Windows 移植的 fork。** 开箱即用的二进制、图形化控制器、一键服务安装与中文使用手册见 **[README.windows.md](README.windows.md)**。下面是上游原始 README。
+
 <center>
 <img width=256 src="./web/static/img/happy.webp" alt="A smiling chibi dark-skinned anthro jackal with brown hair and tall ears looking victorious with a thumbs-up" />
 </center>

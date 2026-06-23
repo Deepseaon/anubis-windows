@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -77,14 +78,18 @@ func SetupListener(network, address, socketMode string) (net.Listener, string, e
 			return nil, "", fmt.Errorf("could not parse socket mode %s: %w", socketMode, err)
 		}
 
-		err = os.Chmod(address, os.FileMode(mode))
-		if err != nil {
-			err := fmt.Errorf("could not change socket mode: %w", err)
-			clErr := ln.Close()
-			if clErr != nil {
-				return nil, "", errors.Join(err, clErr)
+		// POSIX file permissions do not apply to AF_UNIX sockets on Windows,
+		// so skip the chmod there. The mode is still validated above so that
+		// invalid configuration is rejected consistently across platforms.
+		if runtime.GOOS != "windows" {
+			if err := os.Chmod(address, os.FileMode(mode)); err != nil {
+				err := fmt.Errorf("could not change socket mode: %w", err)
+				clErr := ln.Close()
+				if clErr != nil {
+					return nil, "", errors.Join(err, clErr)
+				}
+				return nil, "", err
 			}
-			return nil, "", err
 		}
 	}
 

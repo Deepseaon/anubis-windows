@@ -21,7 +21,9 @@ func TestBotPoliciesEmbed(t *testing.T) {
 	t.Logf("Found %d YAML files to verify", len(yamlFiles))
 
 	for _, filePath := range yamlFiles {
-		embeddedPath := strings.TrimPrefix(filePath, "./")
+		// filepath.Glob yields OS-native separators (backslash on Windows) but
+		// embed.FS paths are always slash-separated; normalize before reading.
+		embeddedPath := strings.TrimPrefix(filepath.ToSlash(filePath), "./")
 
 		t.Run(embeddedPath, func(t *testing.T) {
 			content, err := BotPolicies.ReadFile(embeddedPath)

@@ -3,6 +3,7 @@ package config_test
 import (
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/TecharoHQ/anubis/lib/config"
@@ -11,6 +12,10 @@ import (
 )
 
 func TestStoreValid(t *testing.T) {
+	// bbolt validation checks that the containing folder is writable, so use a
+	// real writable path instead of a hardcoded Unix one like /tmp/foo.
+	bboltPath := filepath.ToSlash(filepath.Join(t.TempDir(), "foo"))
+
 	for _, tt := range []struct {
 		err   error
 		name  string
@@ -31,7 +36,7 @@ func TestStoreValid(t *testing.T) {
 			name: "bbolt backend",
 			input: config.Store{
 				Backend:    "bbolt",
-				Parameters: json.RawMessage(`{"path": "/tmp/foo", "bucket": "bar"}`),
+				Parameters: json.RawMessage(`{"path": "` + bboltPath + `", "bucket": "bar"}`),
 			},
 		},
 		{

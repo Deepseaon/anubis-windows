@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Anubis 配置生成器</title>
+<style>
+  :root {
+    --bg: #1a1625; --panel: #241d33; --panel2: #2e2542; --line: #3d3257;
+    --fg: #ece6f5; --muted: #a99fc4; --accent: #b48ead; --accent2: #a384e0;
+    --ok: #8fbf73; --warn: #e0c060; --danger: #e06c75; --code: #15111f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    padding: 18px 24px; background: linear-gradient(90deg, #2e2542, #241d33);
+    border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 19px; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: calc(100vh - 61px); }
+  .form { overflow-y: auto; padding: 20px 24px; }
+  .preview { overflow-y: auto; padding: 20px 24px; background: var(--panel); border-left: 1px solid var(--line); }
+  @media (max-width: 980px) { .wrap { grid-template-columns: 1fr; height: auto; } .preview { border-left: none; border-top: 1px solid var(--line);} }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 18px; padding: 14px 16px; background: var(--panel2); }
+  legend { padding: 0 8px; color: var(--accent); font-weight: 600; }
+  label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 13px; }
+  label.inline { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--fg); }
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 8px 10px; background: var(--code); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 6px; font: inherit;
+  }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent2); }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .hint { color: var(--muted); font-size: 12px; margin: 3px 0 0; }
+  button {
+    background: var(--accent2); color: #fff; border: 0; padding: 8px 14px;
+    border-radius: 6px; cursor: pointer; font: inherit; font-weight: 600;
+  }
+  button.sec { background: var(--panel2); border: 1px solid var(--line); color: var(--fg); }
+  button:hover { filter: brightness(1.1); }
+  .keyrow { display: flex; gap: 8px; align-items: stretch; }
+  .keyrow input { flex: 1; }
+  .svc-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .svc-table th { text-align: left; color: var(--muted); font-size: 12px; font-weight: 500; padding: 2px 4px; }
+  .svc-table td { padding: 3px 4px; }
+  .svc-table input { width: 100%; }
+  .del { background: transparent; color: var(--danger); border: 1px solid var(--line); padding: 6px 10px; }
+  .out-head { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 6px; }
+  .out-head h3 { margin: 0; font-size: 14px; }
+  pre {
+    margin: 0; background: var(--code); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px; overflow-x: auto; white-space: pre; font: 12.5px/1.55 "Cascadia Code", Consolas, monospace;
+    color: #d9d0ec;
+  }
+  .warns { margin: 0 0 14px; }
+  .warn-item { background: #3a2f1a; border: 1px solid #6b5520; color: var(--warn); padding: 8px 12px; border-radius: 6px; margin-bottom: 6px; font-size: 13px; }
+  .ok-item { background: #20301a; border: 1px solid #3f5e2c; color: var(--ok); padding: 8px 12px; border-radius: 6px; font-size: 13px; }
+  .small { font-size: 12px; color: var(--muted); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ Anubis 配置生成器</h1>
+  <span class="sub">可视化生成 .env 与 nginx 配置 · 纯本地运行，不联网</span>
+</header>
+
+<div class="wrap">
+  <!-- ================= 表单 ================= -->
+  <div class="form">
+
+    <fieldset>
+      <legend>部署模式</legend>
+      <label>选择你的网络拓扑</label>
+      <select id="mode">
+        <option value="behind">前置代理之后：nginx(TLS) → Anubis → 单个后端</option>
+        <option value="multi" selected>Anubis 纳管多服务：外层nginx(TLS) → Anubis → 内层nginx分发</option>
+        <option value="bare">裸机直连：Anubis 直接对外 → 后端(无 nginx)</option>
+      </select>
+      <p class="hint" id="modeHint"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>基本设置</legend>
+      <div class="row">
+        <div>
+          <label>Anubis 监听地址 (BIND)</label>
+          <input type="text" id="bind" value=":8923" />
+        </div>
+        <div>
+          <label>难度 (DIFFICULTY)</label>
+          <input type="number" id="difficulty" value="4" min="1" max="6" />
+        </div>
+      </div>
+      <div id="targetWrap">
+        <label id="targetLabel">后端地址 (TARGET)</label>
+        <input type="text" id="target" value="http://127.0.0.1:3000" />
+        <p class="hint" id="targetHint"></p>
+      </div>
+      <label>指标/健康检查地址 (METRICS_BIND)</label>
+      <input type="text" id="metrics" value=":9090" />
+    </fieldset>
+
+    <fieldset>
+      <legend>签名密钥（生产必设）</legend>
+      <p class="hint">不设固定密钥时，Anubis 每次重启都换密钥，已通过挑战的用户需重做。</p>
+      <label>ED25519_PRIVATE_KEY_HEX（64 位 hex）</label>
+      <div class="keyrow">
+        <input type="text" id="key" placeholder="点击右侧按钮生成" />
+        <button type="button" onclick="genKey()">生成</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>客户端真实 IP</legend>
+      <div id="ipBehind">
+        <p class="hint">有前置 nginx 时，Anubis 自动从 <code>X-Real-IP</code> / <code>X-Forwarded-For</code> 读真实 IP，无需额外设置。</p>
+        <label>若前置代理用的头名不同 (CUSTOM_REAL_IP_HEADER，可留空)</label>
+        <input type="text" id="realip" placeholder="如 CF-Connecting-IP" />
+      </div>
+      <div id="ipBare" style="display:none">
+        <label class="inline"><input type="checkbox" id="useRemote" checked /> 裸机直连，从连接读取客户端 IP (USE_REMOTE_ADDRESS=true)</label>
+      </div>
+    </fieldset>
+
+    <fieldset id="nginxFields">
+      <legend>nginx 设置</legend>
+      <label>对外域名 (server_name，多个用空格)</label>
+      <input type="text" id="domains" value="example.com www.example.com" />
+      <div class="row">
+        <div>
+          <label>TLS 证书路径 (ssl_certificate)</label>
+          <input type="text" id="cert" value="C:/nginx/ssl/cert.pem" />
+        </div>
+        <div>
+          <label>TLS 私钥路径 (ssl_certificate_key)</label>
+          <input type="text" id="certkey" value="C:/nginx/ssl/key.pem" />
+        </div>
+      </div>
+      <div id="innerWrap">
+        <label>内层 nginx 监听端口（Anubis 的 TARGET 指向这里）</label>
+        <input type="number" id="innerPort" value="8080" />
+        <label style="margin-top:14px">服务分发表（域名 → 后端地址）</label>
+        <table class="svc-table">
+          <thead><tr><th>server_name</th><th>后端 (proxy_pass)</th><th></th></tr></thead>
+          <tbody id="svcBody"></tbody>
+        </table>
+        <button type="button" class="sec" style="margin-top:8px" onclick="addSvc()">+ 添加服务</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>可选</legend>
+      <label class="inline"><input type="checkbox" id="robots" /> 对外提供禁爬 robots.txt (SERVE_ROBOTS_TXT)</label>
+      <label>允许重定向的域名 (REDIRECT_DOMAINS，逗号分隔，留空=任意)</label>
+      <input type="text" id="redirect" placeholder="example.com,www.example.com" />
+      <label>自定义策略文件 (POLICY_FNAME，留空=内置策略)</label>
+      <input type="text" id="policy" placeholder="C:\Anubis\my-policy.yaml" />
+      <div class="row">
+        <div>
+          <label>日志级别 (SLOG_LEVEL)</label>
+          <select id="slog"><option>INFO</option><option>DEBUG</option><option>WARN</option><option>ERROR</option></select>
+        </div>
+        <div>
+          <label>Cookie 域名 (COOKIE_DOMAIN，留空=当前域)</label>
+          <input type="text" id="cookie" placeholder=".example.com" />
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>导入</legend>
+      <label class="inline"><input type="file" id="importFile" accept=".env,text/plain" onchange="importEnv(event)" /> 导入现有 .env 回填表单</label>
+    </fieldset>
+
+  </div>
+
+  <!-- ================= 预览 ================= -->
+  <div class="preview">
+    <div class="warns" id="warns"></div>
+
+    <div class="out-head">
+      <h3>📄 .env</h3>
+      <div>
+        <button class="sec" onclick="copyOut('envOut')">复制</button>
+        <button onclick="download('.env','envOut')">下载</button>
+      </div>
+    </div>
+    <pre id="envOut"></pre>
+
+    <div class="out-head">
+      <h3>⚙️ nginx 配置</h3>
+      <div>
+        <button class="sec" onclick="copyOut('nginxOut')">复制</button>
+        <button onclick="download('anubis.nginx.conf','nginxOut')">下载</button>
+      </div>
+    </div>
+    <pre id="nginxOut"></pre>
+
+    <div class="out-head"><h3>🚀 部署步骤</h3></div>
+    <pre id="stepsOut"></pre>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const val = id => ($(id) ? $(id).value.trim() : "");
+const chk = id => $(id) && $(id).checked;
+
+// ---------- 签名密钥 ----------
+function genKey() {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  $("key").value = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+  render();
+}
+
+// ---------- 服务分发表 ----------
+function addSvc(name = "", backend = "") {
+  const tr = document.createElement("tr");
+  tr.innerHTML =
+    `<td><input type="text" class="svc-name" value="${name}" placeholder="app1.example.com"></td>` +
+    `<td><input type="text" class="svc-be" value="${backend}" placeholder="http://127.0.0.1:3001"></td>` +
+    `<td><button type="button" class="del">×</button></td>`;
+  tr.querySelector(".del").onclick = () => { tr.remove(); render(); };
+  tr.querySelectorAll("input").forEach(i => i.addEventListener("input", render));
+  $("svcBody").appendChild(tr);
+  render();
+}
+function getSvcs() {
+  return [...$("svcBody").querySelectorAll("tr")].map(tr => ({
+    name: tr.querySelector(".svc-name").value.trim(),
+    be: tr.querySelector(".svc-be").value.trim()
+  })).filter(s => s.name && s.be);
+}
+
+// ---------- 模式切换 ----------
+function applyMode() {
+  const m = val("mode");
+  const isMulti = m === "multi", isBare = m === "bare", isBehind = m === "behind";
+  $("nginxFields").style.display = isBare ? "none" : "";
+  $("innerWrap").style.display = isMulti ? "" : "none";
+  $("ipBehind").style.display = isBare ? "none" : "";
+  $("ipBare").style.display = isBare ? "" : "none";
+  $("targetWrap").style.display = isMulti ? "none" : "";
+
+  $("modeHint").textContent =
+    isMulti ? "外层 nginx 终止 TLS 后把所有流量灌进 Anubis；过挑战后由内层 nginx 按域名分发到各服务。你现有的 nginx 规则基本不动，只改监听端口。"
+    : isBehind ? "nginx 做 TLS 终止并反代到 Anubis，Anubis 再转给你的单个后端。"
+    : "Anubis 直接对外接收流量（自身不做 HTTPS，适合内网或纯 HTTP）。";
+
+  $("targetLabel").textContent = "后端地址 (TARGET)";
+  $("targetHint").textContent = isBehind ? "Anubis 验证通过后反代到这个后端。" : "";
+  render();
+}
+
+// ---------- 生成 .env ----------
+function buildEnv() {
+  const m = val("mode"), isMulti = m === "multi", isBare = m === "bare";
+  const L = [];
+  L.push("# 由 Anubis 配置生成器生成");
+  L.push("BIND=" + (val("bind") || ":8923"));
+  L.push("BIND_NETWORK=tcp");
+  const target = isMulti ? "http://127.0.0.1:" + (val("innerPort") || "8080") : (val("target") || "http://127.0.0.1:3000");
+  L.push("TARGET=" + target);
+  L.push("DIFFICULTY=" + (val("difficulty") || "4"));
+  L.push("METRICS_BIND=" + (val("metrics") || ":9090"));
+  if (isBare && chk("useRemote")) L.push("USE_REMOTE_ADDRESS=true");
+  if (!isBare && val("realip")) L.push("CUSTOM_REAL_IP_HEADER=" + val("realip"));
+  if (val("key")) L.push("ED25519_PRIVATE_KEY_HEX=" + val("key"));
+  if (chk("robots")) L.push("SERVE_ROBOTS_TXT=true");
+  if (val("redirect")) L.push("REDIRECT_DOMAINS=" + val("redirect"));
+  if (val("policy")) L.push("POLICY_FNAME=" + val("policy"));
+  if (val("cookie")) L.push("COOKIE_DOMAIN=" + val("cookie"));
+  if (val("slog") && val("slog") !== "INFO") L.push("SLOG_LEVEL=" + val("slog"));
+  return L.join("\n") + "\n";
+}
+
+// ---------- 生成 nginx ----------
+function proxyHeaders(indent) {
+  const p = indent;
+  return [
+    p + "proxy_set_header Host              $host;",
+    p + "proxy_set_header X-Real-IP         $remote_addr;",
+    p + "proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;",
+    p + "proxy_set_header X-Forwarded-Proto $scheme;",
+    p + "proxy_http_version 1.1;",
+    p + "proxy_set_header Upgrade    $http_upgrade;",
+    p + "proxy_set_header Connection $connection_upgrade;"
+  ].join("\n");
+}
+function buildNginx() {
+  const m = val("mode");
+  if (m === "bare") return "# 裸机直连模式：无需 nginx。\n# Anubis 直接监听 " + (val("bind") || ":8923") + " 对外提供服务。";
+
+  const bindPort = (val("bind") || ":8923").replace(/^.*:/, "");
+  const domains = val("domains") || "_";
+  const cert = val("cert"), certkey = val("certkey");
+  let out = "";
+  out += "# 放在 http {} 块内(支持 WebSocket 的 map 只需定义一次)\n";
+  out += "map $http_upgrade $connection_upgrade {\n    default upgrade;\n    ''      close;\n}\n\n";
+
+  // 外层:TLS -> Anubis
+  out += "# ===== 外层:TLS 终止，把全部流量转给 Anubis =====\n";
+  out += "server {\n";
+  out += "    listen 443 ssl;\n";
+  out += "    listen [::]:443 ssl;\n";
+  out += "    server_name " + domains + ";\n\n";
+  out += "    ssl_certificate     " + cert + ";\n";
+  out += "    ssl_certificate_key " + certkey + ";\n\n";
+  out += "    # 可选:把 HTTP 跳转到 HTTPS 另写一个 listen 80 的 server\n\n";
+  out += "    location / {\n";
+  out += "        proxy_pass http://127.0.0.1:" + bindPort + ";   # → Anubis\n";
+  out += proxyHeaders("        ") + "\n";
+  out += "    }\n";
+  out += "}\n";
+
+  if (m === "multi") {
+    const innerPort = val("innerPort") || "8080";
+    const svcs = getSvcs();
+    out += "\n# ===== 内层:过挑战后,按域名分发到各服务 =====\n";
+    if (svcs.length === 0) {
+      out += "# (还没有添加服务，在左侧“服务分发表”里添加)\n";
+    }
+    for (const s of svcs) {
+      out += "server {\n";
+      out += "    listen 127.0.0.1:" + innerPort + ";\n";
+      out += "    server_name " + s.name + ";\n\n";
+      out += "    location / {\n";
+      out += "        proxy_pass " + s.be + ";\n";
+      out += proxyHeaders("        ") + "\n";
+      out += "    }\n";
+      out += "}\n";
+    }
+  }
+  return out;
+}
+
+// ---------- 部署步骤 ----------
+function buildSteps() {
+  const m = val("mode");
+  const L = [];
+  L.push("1) 把上面的 .env 保存到 anubis.exe 同目录（或安装目录）。");
+  if (!val("key")) L.push("   ⚠ 建议点“生成”按钮设置固定签名密钥。");
+  L.push("2) 安装/启动 Anubis（管理员 PowerShell）：");
+  L.push("     .\\install-service.ps1");
+  L.push("     Start-Service anubis");
+  if (m !== "bare") {
+    L.push("3) 把上面的 nginx 配置并入你的 nginx.conf 的 http {} 块，然后：");
+    L.push("     nginx -t        # 校验配置");
+    L.push("     nginx -s reload # 重载");
+    if (m === "multi")
+      L.push("4) 内层各 server 的 server_name 要与外层域名一致，Anubis 会透传 Host。");
+  } else {
+    L.push("3) 浏览器访问 Anubis 的监听端口验证挑战页。");
+  }
+  return L.join("\n");
+}
+
+// ---------- 校验提示 ----------
+function buildWarns() {
+  const w = [];
+  if (!val("key")) w.push("未设置签名密钥：生产环境每次重启会使所有用户的通行证失效。点“生成”。");
+  const m = val("mode");
+  if (m === "bare" && val("bind").startsWith(":")) w.push("裸机模式下 Anubis 自身不做 HTTPS；公网部署建议改用前置 nginx 终止 TLS。");
+  if (m === "multi" && getSvcs().length === 0) w.push("多服务模式还没有添加任何服务分发规则。");
+  if (m !== "bare" && (!val("cert") || !val("certkey"))) w.push("未填写 TLS 证书路径。");
+  if (parseInt(val("difficulty") || "4") > 5) w.push("难度 > 5：低端设备完成挑战会很慢，一般 4 即可。");
+
+  const box = $("warns");
+  if (w.length === 0) { box.innerHTML = '<div class="ok-item">✓ 配置看起来没问题</div>'; return; }
+  box.innerHTML = w.map(x => '<div class="warn-item">⚠ ' + x + '</div>').join("");
+}
+
+// ---------- 导入 .env ----------
+function importEnv(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const map = {};
+    r.result.split(/\r?\n/).forEach(line => {
+      const mm = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/);
+      if (mm) map[mm[1]] = mm[2].trim();
+    });
+    if (map.BIND) $("bind").value = map.BIND;
+    if (map.TARGET) $("target").value = map.TARGET;
+    if (map.DIFFICULTY) $("difficulty").value = map.DIFFICULTY;
+    if (map.METRICS_BIND) $("metrics").value = map.METRICS_BIND;
+    if (map.ED25519_PRIVATE_KEY_HEX) $("key").value = map.ED25519_PRIVATE_KEY_HEX;
+    if (map.CUSTOM_REAL_IP_HEADER) $("realip").value = map.CUSTOM_REAL_IP_HEADER;
+    if (map.REDIRECT_DOMAINS) $("redirect").value = map.REDIRECT_DOMAINS;
+    if (map.POLICY_FNAME) $("policy").value = map.POLICY_FNAME;
+    if (map.COOKIE_DOMAIN) $("cookie").value = map.COOKIE_DOMAIN;
+    if (map.SLOG_LEVEL) $("slog").value = map.SLOG_LEVEL;
+    if (map.SERVE_ROBOTS_TXT === "true") $("robots").checked = true;
+    if (map.USE_REMOTE_ADDRESS === "true") { $("mode").value = "bare"; $("useRemote").checked = true; }
+    applyMode();
+  };
+  r.readAsText(f);
+}
+
+// ---------- 输出动作 ----------
+function copyOut(id) { navigator.clipboard.writeText($(id).textContent); }
+function download(name, id) {
+  const blob = new Blob([$(id).textContent], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ---------- 渲染 ----------
+function render() {
+  $("envOut").textContent = buildEnv();
+  $("nginxOut").textContent = buildNginx();
+  $("stepsOut").textContent = buildSteps();
+  buildWarns();
+}
+
+// 绑定所有输入
+document.querySelectorAll("input, select").forEach(el => {
+  el.addEventListener("input", () => { if (el.id === "mode") applyMode(); else render(); });
+});
+$("mode").addEventListener("change", applyMode);
+
+// 初始化
+addSvc("app1.example.com", "http://127.0.0.1:3001");
+addSvc("app2.example.com", "http://127.0.0.1:3002");
+applyMode();
+</script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Anubis 控制器</title>
+<style>
+  :root {
+    --bg:#1a1625; --panel:#241d33; --panel2:#2e2542; --line:#3d3257;
+    --fg:#ece6f5; --muted:#a99fc4; --accent:#b48ead; --accent2:#a384e0;
+    --ok:#8fbf73; --warn:#e0c060; --danger:#e06c75; --code:#15111f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+  header{padding:14px 24px;background:linear-gradient(90deg,#2e2542,#241d33);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}
+  header h1{margin:0;font-size:18px}
+  header .sub{color:var(--muted);font-size:12px}
+  .container{max-width:1100px;margin:0 auto;padding:20px 24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}
+  .statusbar{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+  .dot{width:11px;height:11px;border-radius:50%;display:inline-block;margin-right:7px;vertical-align:middle}
+  .dot.green{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .dot.red{background:var(--danger)}
+  .dot.yellow{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+  .stat{display:flex;flex-direction:column}
+  .stat .k{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  .stat .v{font-size:15px;font-weight:600}
+  .spacer{flex:1}
+  button{background:var(--accent2);color:#fff;border:0;padding:9px 16px;border-radius:7px;cursor:pointer;font:inherit;font-weight:600}
+  button.sec{background:var(--panel2);border:1px solid var(--line);color:var(--fg)}
+  button.danger{background:#7a3036}
+  button:hover{filter:brightness(1.12)}
+  button:disabled{opacity:.45;cursor:not-allowed;filter:none}
+  .btns{display:flex;gap:10px}
+  h2{font-size:15px;margin:0 0 14px;color:var(--accent)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  label{display:block;color:var(--muted);font-size:12px;margin:8px 0 3px}
+  input,select{width:100%;padding:8px 10px;background:var(--code);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:inherit}
+  .inline{display:flex;align-items:center;gap:8px;margin-top:18px}
+  .inline input{width:16px;height:16px;accent-color:var(--accent2)}
+  .keyrow{display:flex;gap:8px}
+  .keyrow input{flex:1}
+  .logwin{background:#0d0a14;border:1px solid var(--line);border-radius:8px;height:340px;overflow-y:auto;padding:10px 12px;font:12px/1.5 "Cascadia Code",Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+  .logline{color:#cfc5e6}
+  .logline.evt{color:var(--accent2)}
+  .loghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .toast{position:fixed;right:20px;bottom:20px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px 16px;opacity:0;transform:translateY(10px);transition:.25s}
+  .toast.show{opacity:1;transform:none}
+  .toast.err{border-color:var(--danger);color:var(--danger)}
+  .toast.ok{border-color:var(--ok);color:var(--ok)}
+  .muted{color:var(--muted);font-size:12px}
+  a{color:var(--accent)}
+  .raw{width:100%;height:200px;background:var(--code);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 "Cascadia Code",Consolas,monospace;padding:10px;resize:vertical}
+  details summary{cursor:pointer;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ Anubis 控制器</h1>
+  <span class="sub" id="verSub"></span>
+</header>
+
+<div class="container">
+
+  <!-- 状态 + 控制 -->
+  <div class="card">
+    <div class="statusbar">
+      <div class="stat"><span class="k">状态</span><span class="v"><span class="dot red" id="dot"></span><span id="stateText">未知</span></span></div>
+      <div class="stat"><span class="k">健康</span><span class="v" id="health">—</span></div>
+      <div class="stat"><span class="k">PID</span><span class="v" id="pid">—</span></div>
+      <div class="stat"><span class="k">运行时长</span><span class="v" id="uptime">—</span></div>
+      <div class="spacer"></div>
+      <div class="btns">
+        <button id="btnStart" onclick="act('start')">▶ 启动</button>
+        <button id="btnRestart" class="sec" onclick="act('restart')">⟳ 重启</button>
+        <button id="btnStop" class="danger" onclick="act('stop')">■ 停止</button>
+      </div>
+    </div>
+    <p class="muted" id="pathInfo" style="margin:14px 0 0"></p>
+  </div>
+
+  <!-- 配置 -->
+  <div class="card">
+    <h2>配置(.env)</h2>
+    <div class="grid">
+      <div><label>监听地址 BIND</label><input id="BIND" placeholder=":8923"></div>
+      <div><label>难度 DIFFICULTY</label><input id="DIFFICULTY" placeholder="4"></div>
+      <div><label>后端 TARGET</label><input id="TARGET" placeholder="http://127.0.0.1:3000"></div>
+      <div><label>指标地址 METRICS_BIND</label><input id="METRICS_BIND" placeholder=":9090"></div>
+      <div style="grid-column:1/-1">
+        <label>签名密钥 ED25519_PRIVATE_KEY_HEX</label>
+        <div class="keyrow">
+          <input id="ED25519_PRIVATE_KEY_HEX" placeholder="点“生成”按钮">
+          <button class="sec" type="button" onclick="genKey()">生成</button>
+        </div>
+      </div>
+      <div><label>日志级别 SLOG_LEVEL</label>
+        <select id="SLOG_LEVEL"><option value="">INFO(默认)</option><option>DEBUG</option><option>INFO</option><option>WARN</option><option>ERROR</option></select>
+      </div>
+      <div><label>策略文件 POLICY_FNAME(可空)</label><input id="POLICY_FNAME" placeholder="留空=内置策略"></div>
+      <div class="inline"><input type="checkbox" id="USE_REMOTE_ADDRESS"><label style="margin:0">裸机直连读取客户端 IP (USE_REMOTE_ADDRESS)</label></div>
+      <div class="inline"><input type="checkbox" id="SERVE_ROBOTS_TXT"><label style="margin:0">提供禁爬 robots.txt</label></div>
+    </div>
+
+    <details style="margin-top:14px">
+      <summary>高级:直接编辑原始 .env</summary>
+      <textarea class="raw" id="raw" oninput="rawEdited=true"></textarea>
+      <p class="muted">勾选/填写上方字段会覆盖此处;如需手填其它选项请在此编辑后保存。</p>
+    </details>
+
+    <div class="btns" style="margin-top:16px">
+      <button onclick="saveEnv()">💾 保存配置</button>
+      <button class="sec" onclick="loadEnv()">↺ 重新载入</button>
+      <span class="muted" style="align-self:center">保存后点“重启”生效;旧配置自动备份为 .env.bak</span>
+    </div>
+  </div>
+
+  <!-- 日志 -->
+  <div class="card">
+    <div class="loghead">
+      <h2 style="margin:0">实时日志</h2>
+      <div class="btns">
+        <label class="inline" style="margin:0"><input type="checkbox" id="autoscroll" checked> 自动滚动</label>
+        <button class="sec" onclick="clearLog()">清屏</button>
+        <a class="sec" href="#" onclick="openMetrics();return false" style="text-decoration:none;padding:9px 16px;border-radius:7px;border:1px solid var(--line);color:var(--fg)">指标页</a>
+      </div>
+    </div>
+    <div class="logwin" id="logwin"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let rawEdited = false;
+let metricsURL = "";
+
+const FIELDS = ["BIND","DIFFICULTY","TARGET","METRICS_BIND","ED25519_PRIVATE_KEY_HEX","SLOG_LEVEL","POLICY_FNAME"];
+const BOOLS  = ["USE_REMOTE_ADDRESS","SERVE_ROBOTS_TXT"];
+
+function toast(msg, kind="") {
+  const t = $("toast"); t.textContent = msg; t.className = "toast show " + kind;
+  setTimeout(() => t.className = "toast", 2200);
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || data.error) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+
+// ---------- 状态轮询 ----------
+async function poll() {
+  try {
+    const s = await api("/api/state");
+    metricsURL = s.metricsURL;
+    $("verSub").textContent = s.version + "  ·  控制目标: " + s.anubisPath;
+    $("pathInfo").textContent = "工作目录:" + s.workDir + "    指标:" + s.metricsURL;
+    const running = s.running;
+    $("stateText").textContent = running ? "运行中" : "已停止";
+    $("pid").textContent = running ? s.pid : "—";
+    $("uptime").textContent = running ? fmtDur(s.uptime) : "—";
+    const h = s.health;
+    $("health").textContent = {healthy:"健康",starting:"启动中",unhealthy:"异常",stopped:"已停止"}[h] || h;
+    const dot = $("dot");
+    dot.className = "dot " + (h==="healthy" ? "green" : (running ? "yellow" : "red"));
+    $("btnStart").disabled = running;
+    $("btnStop").disabled = !running;
+    if (s.exitErr) { /* show once */ }
+  } catch(e) { /* controller maybe restarting */ }
+}
+function fmtDur(sec){ const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60; return (h?h+"h":"")+(m?m+"m":"")+s+"s"; }
+
+// ---------- 动作 ----------
+async function act(which) {
+  try { await api("/api/"+which, {method:"POST"}); toast("已"+({start:"启动",stop:"停止",restart:"重启"}[which]), "ok"); poll(); }
+  catch(e){ toast("失败:"+e.message, "err"); }
+}
+
+// ---------- 配置 ----------
+async function loadEnv() {
+  const d = await api("/api/env");
+  $("raw").value = d.content; rawEdited = false;
+  const map = parseEnv(d.content);
+  for (const k of FIELDS) $(k).value = map[k] || "";
+  for (const k of BOOLS) $(k).checked = (map[k]||"").toLowerCase() === "true";
+}
+function parseEnv(text){
+  const m={}; text.split(/\r?\n/).forEach(l=>{ l=l.trim(); if(!l||l[0]==="#")return; const i=l.indexOf("="); if(i>0) m[l.slice(0,i).trim()]=l.slice(i+1).trim(); }); return m;
+}
+function buildEnvFromForm(existing) {
+  // start from existing raw to preserve unknown keys/comments, then override known fields
+  const map = parseEnv(existing);
+  for (const k of FIELDS) { const v=$(k).value.trim(); if(v) map[k]=v; else delete map[k]; }
+  for (const k of BOOLS) { if($(k).checked) map[k]="true"; else delete map[k]; }
+  if (!map["BIND_NETWORK"]) map["BIND_NETWORK"]="tcp";
+  // rebuild: keep comment header, then keys
+  const lines = ["# 由 Anubis 控制器管理"];
+  const order = ["BIND","BIND_NETWORK","TARGET","DIFFICULTY","METRICS_BIND","USE_REMOTE_ADDRESS","ED25519_PRIVATE_KEY_HEX","SERVE_ROBOTS_TXT","POLICY_FNAME","SLOG_LEVEL"];
+  const seen = new Set();
+  for (const k of order) if (k in map) { lines.push(k+"="+map[k]); seen.add(k); }
+  for (const k in map) if (!seen.has(k)) lines.push(k+"="+map[k]);
+  return lines.join("\n")+"\n";
+}
+async function saveEnv() {
+  try {
+    let content;
+    if (rawEdited) content = $("raw").value;           // 用户手改了原始文本,以它为准
+    else content = buildEnvFromForm($("raw").value);
+    await api("/api/env", {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({content})});
+    toast("已保存,点“重启”生效", "ok");
+    await loadEnv();
+  } catch(e){ toast("保存失败:"+e.message, "err"); }
+}
+async function genKey() {
+  const d = await api("/api/genkey", {method:"POST"});
+  $("ED25519_PRIVATE_KEY_HEX").value = d.key; rawEdited = false;
+  toast("已生成密钥(记得保存)", "ok");
+}
+function openMetrics(){ if(metricsURL) window.open(metricsURL+"/metrics","_blank"); }
+
+// ---------- 日志流 ----------
+function addLine(text){
+  const win = $("logwin");
+  const div = document.createElement("div");
+  div.className = "logline" + (text.startsWith("===") ? " evt" : "");
+  div.textContent = text;
+  win.appendChild(div);
+  while (win.childElementCount > 3000) win.removeChild(win.firstChild);
+  if ($("autoscroll").checked) win.scrollTop = win.scrollHeight;
+}
+function clearLog(){ $("logwin").innerHTML = ""; }
+function startLogStream(){
+  const es = new EventSource("/api/logs/stream");
+  es.onmessage = e => addLine(e.data);
+  es.onerror = () => { /* auto-reconnect by EventSource */ };
+}
+
+// ---------- 启动 ----------
+loadEnv();
+startLogStream();
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

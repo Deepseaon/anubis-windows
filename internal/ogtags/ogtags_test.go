@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -85,6 +86,13 @@ func TestNewOGTagCache(t *testing.T) {
 
 // TestNewOGTagCache_UnixSocket specifically tests unix socket initialization
 func TestNewOGTagCache_UnixSocket(t *testing.T) {
+	// The unix:// URL form embeds an absolute path; on Windows that begins with
+	// a drive letter (C:\...) which url.Parse cannot represent as a unix-scheme
+	// host/path, so the cache never recognizes it as a unix socket target.
+	if runtime.GOOS == "windows" {
+		t.Skip("unix:// URL form is incompatible with Windows drive-letter paths")
+	}
+
 	tempDir := t.TempDir()
 	socketPath := filepath.Join(tempDir, "test.sock")
 	target := "unix://" + socketPath
@@ -196,6 +204,10 @@ func TestGetTarget(t *testing.T) {
 
 // TestIntegrationGetOGTags_UnixSocket tests fetching OG tags via a Unix socket.
 func TestIntegrationGetOGTags_UnixSocket(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("unix:// URL form is incompatible with Windows drive-letter paths")
+	}
+
 	tempDir := t.TempDir()
 
 	// XXX(Xe): if this is named longer, macOS fails with `bind: invalid argument`
