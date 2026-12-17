@@ -1,4 +1,0 @@
-# Windows-friendly pre-commit hook.
-# Upstream runs `make lint` + full tests, which need make and bash-based asset
-# scripts that do not exist on Windows. Run the essential Go vet check instead.
-go vet ./...

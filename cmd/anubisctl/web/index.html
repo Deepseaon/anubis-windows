@@ -99,8 +99,11 @@
         <select id="SLOG_LEVEL"><option value="">INFO(默认)</option><option>DEBUG</option><option>INFO</option><option>WARN</option><option>ERROR</option></select>
       </div>
       <div><label>策略文件 POLICY_FNAME(可空)</label><input id="POLICY_FNAME" placeholder="留空=内置策略"></div>
+      <div style="grid-column:1/-1"><label>允许重定向域名 REDIRECT_DOMAINS(逗号分隔,可空)</label><input id="REDIRECT_DOMAINS" placeholder="例如 example.com,www.example.com"></div>
       <div class="inline"><input type="checkbox" id="USE_REMOTE_ADDRESS"><label style="margin:0">裸机直连读取客户端 IP (USE_REMOTE_ADDRESS)</label></div>
       <div class="inline"><input type="checkbox" id="SERVE_ROBOTS_TXT"><label style="margin:0">提供禁爬 robots.txt</label></div>
+      <div class="inline"><input type="checkbox" id="COOKIE_HTTP_ONLY"><label style="margin:0">Cookie 启用 HttpOnly (COOKIE_HTTP_ONLY)</label></div>
+      <div class="inline"><input type="checkbox" id="DYNAMIC_COOKIE_SUFFIX"><label style="margin:0">动态 Cookie 后缀 (DYNAMIC_COOKIE_SUFFIX, v1.28+)</label></div>
     </div>
 
     <details style="margin-top:14px">
@@ -138,8 +141,8 @@ const $ = id => document.getElementById(id);
 let rawEdited = false;
 let metricsURL = "";
 
-const FIELDS = ["BIND","DIFFICULTY","TARGET","METRICS_BIND","ED25519_PRIVATE_KEY_HEX","SLOG_LEVEL","POLICY_FNAME"];
-const BOOLS  = ["USE_REMOTE_ADDRESS","SERVE_ROBOTS_TXT"];
+const FIELDS = ["BIND","DIFFICULTY","TARGET","METRICS_BIND","ED25519_PRIVATE_KEY_HEX","SLOG_LEVEL","POLICY_FNAME","REDIRECT_DOMAINS"];
+const BOOLS  = ["USE_REMOTE_ADDRESS","SERVE_ROBOTS_TXT","COOKIE_HTTP_ONLY","DYNAMIC_COOKIE_SUFFIX"];
 
 function toast(msg, kind="") {
   const t = $("toast"); t.textContent = msg; t.className = "toast show " + kind;
@@ -159,7 +162,7 @@ async function poll() {
     const s = await api("/api/state");
     metricsURL = s.metricsURL;
     $("verSub").textContent = s.version + "  ·  控制目标: " + s.anubisPath;
-    $("pathInfo").textContent = "工作目录:" + s.workDir + "    指标:" + s.metricsURL;
+    $("pathInfo").textContent = "工作目录:" + s.workDir + "    配置文件:" + s.envPath + "    指标:" + s.metricsURL;
     const running = s.running;
     $("stateText").textContent = running ? "运行中" : "已停止";
     $("pid").textContent = running ? s.pid : "—";
@@ -200,7 +203,7 @@ function buildEnvFromForm(existing) {
   if (!map["BIND_NETWORK"]) map["BIND_NETWORK"]="tcp";
   // rebuild: keep comment header, then keys
   const lines = ["# 由 Anubis 控制器管理"];
-  const order = ["BIND","BIND_NETWORK","TARGET","DIFFICULTY","METRICS_BIND","USE_REMOTE_ADDRESS","ED25519_PRIVATE_KEY_HEX","SERVE_ROBOTS_TXT","POLICY_FNAME","SLOG_LEVEL"];
+  const order = ["BIND","BIND_NETWORK","TARGET","DIFFICULTY","METRICS_BIND","USE_REMOTE_ADDRESS","ED25519_PRIVATE_KEY_HEX","REDIRECT_DOMAINS","COOKIE_HTTP_ONLY","DYNAMIC_COOKIE_SUFFIX","SERVE_ROBOTS_TXT","POLICY_FNAME","SLOG_LEVEL"];
   const seen = new Set();
   for (const k of order) if (k in map) { lines.push(k+"="+map[k]); seen.add(k); }
   for (const k in map) if (!seen.has(k)) lines.push(k+"="+map[k]);

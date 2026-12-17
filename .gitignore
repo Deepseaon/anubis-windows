@@ -1,30 +1,18 @@
-.env
-*.deb
-*.rpm
-
-# Additional package locks
-pnpm-lock.yaml
-yarn.lock
-
-# Go binaries and test artifacts
-main
-*.test
-
-node_modules
-
-# MacOS
-.DS_store
-
-# Intellij
-.idea
-
-# how does this get here
-doc/VERSION
-
-web/static/locales/*.json
-
-# Windows port: build outputs and assembled release artifacts
-/var/
+# Build & release artifacts
 /dist/
+/var/
+/cache/
 *.exe
 *.zip
+*.msi
+
+# Local runtime files
+.env
+.env.bak
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

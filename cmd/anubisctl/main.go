@@ -29,14 +29,22 @@ import (
 var webFS embed.FS
 
 var (
+	ctlVersion = "dev"
+
 	listenAddr = flag.String("listen", "127.0.0.1:7600", "address for the control panel to listen on (keep it on localhost)")
 	anubisPath = flag.String("anubis", "", "path to anubis.exe (default: next to anubisctl)")
 	workDir    = flag.String("dir", "", "working directory holding .env (default: the anubis.exe directory)")
+	envFile    = flag.String("env", "", "path to .env file to edit (default: <dir>/.env)")
 	openFlag   = flag.Bool("open", true, "open the control panel in the default browser on start")
+	showVer    = flag.Bool("version", false, "print anubisctl version and exit")
 )
 
 func main() {
 	flag.Parse()
+	if *showVer {
+		fmt.Println("anubisctl", ctlVersion)
+		return
+	}
 
 	exeDir, _ := os.Executable()
 	exeDir = filepath.Dir(exeDir)
@@ -54,9 +62,15 @@ func main() {
 		wd = filepath.Dir(ap)
 	}
 
+	ep := *envFile
+	if ep == "" {
+		ep = filepath.Join(wd, ".env")
+	}
+
 	c := &controller{
 		anubisPath: ap,
 		workDir:    wd,
+		envPath:    ep,
 		logBuf:     newRing(2000),
 		subs:       map[chan string]struct{}{},
 	}
@@ -108,6 +122,7 @@ func localOnly(next http.Handler) http.Handler {
 type controller struct {
 	anubisPath string
 	workDir    string
+	envPath    string
 	version    string
 
 	mu        sync.Mutex
@@ -122,7 +137,7 @@ type controller struct {
 
 func (c *controller) metricsURL() string {
 	bind := ":9090"
-	if env, err := readEnvFile(filepath.Join(c.workDir, ".env")); err == nil {
+	if env, err := readEnvFile(c.envPath); err == nil {
 		if v, ok := env["METRICS_BIND"]; ok && strings.TrimSpace(v) != "" {
 			bind = v
 		}
@@ -311,8 +326,10 @@ func (c *controller) handleState(w http.ResponseWriter, r *http.Request) {
 		"uptime":     int(uptime),
 		"health":     c.health(),
 		"version":    c.version,
+		"ctlVersion": ctlVersion,
 		"anubisPath": c.anubisPath,
 		"workDir":    c.workDir,
+		"envPath":    c.envPath,
 		"metricsURL": c.metricsURL(),
 		"exitErr":    exitErr,
 	})
@@ -351,7 +368,7 @@ func (c *controller) handleRestart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *controller) handleEnv(w http.ResponseWriter, r *http.Request) {
-	envPath := filepath.Join(c.workDir, ".env")
+	envPath := c.envPath
 	switch r.Method {
 	case http.MethodGet:
 		data, err := os.ReadFile(envPath)

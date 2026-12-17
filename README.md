@@ -1,126 +1,54 @@
-# Anubis
+# Anubis for Windows（官方二进制伴侣 + 图形化控制器）
 
-> 🪟 **Windows / Windows Server 用户:这是带 Windows 移植的 fork。** 开箱即用的二进制、图形化控制器、一键服务安装与中文使用手册见 **[README.windows.md](README.windows.md)**。下面是上游原始 README。
+为 [TecharoHQ/anubis](https://github.com/TecharoHQ/anubis) 打造的 **Windows / Windows Server 开箱即用中文整合包与本地图形化控制器（`anubisctl`）**。
 
-<center>
-<img width=256 src="./web/static/img/happy.webp" alt="A smiling chibi dark-skinned anthro jackal with brown hair and tall ears looking victorious with a thumbs-up" />
-</center>
+> **架构说明（v2 伴侣模式）**：上游 `TecharoHQ/anubis` 自 `v1.27.0` 起已原生支持 Windows Server 并发布官方 `amd64`/`arm64` 二进制与 `.msi` 安装包。本仓库不再 Fork 上游源码，而是专注于：
+> 1. **`anubisctl.exe`**（纯 Go 零依赖）：本地浏览器图形化控制面板（一键启停/重启、可视化编辑 `.env`、实时日志流、健康探针）。
+> 2. **中文开箱整合包**：通过 GitHub Actions 自动拉取并校验上游官方 Windows 发布包（`DIGEST.sha256`），组装成自带控制器、一键服务脚本、配置生成器与中文手册的 `anubis-windows-v<版本>-{amd64,arm64}.zip`。
 
-![enbyware](https://pride-badges.pony.workers.dev/static/v1?label=enbyware&labelColor=%23555&stripeWidth=8&stripeColors=FCF434%2CFFFFFF%2C9C59D1%2C2C2C2C)
-![GitHub Issues or Pull Requests by label](https://img.shields.io/github/issues/TecharoHQ/anubis)
-![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/TecharoHQ/anubis)
-![language count](https://img.shields.io/github/languages/count/TecharoHQ/anubis)
-![repo size](https://img.shields.io/github/repo-size/TecharoHQ/anubis)
-[![GitHub Sponsors](https://img.shields.io/github/sponsors/Xe)](https://github.com/sponsors/Xe)
+---
 
-## Sponsors
+## 快速使用（最终用户）
 
-Anubis is brought to you by sponsors and donors like:
+1. 前往 **[Releases](https://github.com/Deepseaon/anubis-windows/releases)** 下载对应架构的 `anubis-windows-v<版本>-amd64.zip`（或 `arm64.zip`）并解压。
+2. **图形化管理（推荐）**：双击 **`控制器-Controller.cmd`**，浏览器自动打开 `http://127.0.0.1:7600/`。
+3. **前台快速测试**：双击 **`启动-Start.cmd`**。
+4. **生产后台服务**：双击 **`安装服务-Install-Service.cmd`**（自动 UAC 提权，兼容官方 `%ProgramData%\Techaro\Anubis\anubis.env` 路径）。
+5. **从旧版 `v1.25.0-windows` 升级**：请阅读 [迁移指南](windows/docs/MIGRATION-v1.25-to-v1.29.md)。
 
-### Diamond Tier
+---
 
-<a href="https://www.raptorcs.com/content/base/products.html">
-  <img src="./docs/static/img/sponsors/raptor-computing-logo.webp" alt="Raptor Computing Systems" height=64 />
-</a>
-<a href="https://databento.com/?utm_source=anubis&utm_medium=sponsor&utm_campaign=anubis">
-  <img src="./docs/static/img/sponsors/databento-logo.webp" alt="Databento" height="64" />
-</a>
+## 仓库结构
 
-### Gold Tier
+```text
+.github/workflows/release.yml   自动/手动同步上游 Release、校验 SHA256 并打包发布
+build.ps1                       本地一键打包脚本（仅需 Go 1.24+，无需 Node.js / Rust）
+cmd/anubisctl/                  本地浏览器图形化控制器（零外部依赖，纯 Go 标准库）
+windows/
+├─ docs/                        迁移指南与技术说明
+└─ packaging/                   中文脚本、配置模板、使用手册与 config-generator.html
+```
 
-<a href="https://www.unipromos.com/?utm_campaign=github&utm_medium=referral&utm_content=anubis">
-  <img src="./docs/static/img/sponsors/unipromos.webp" alt="Unipromos" height="64" />
-</a>
-<a href="https://uvensys.de/?utm_campaign=github&utm_medium=referral&utm_content=anubis">
-  <img src="./docs/static/img/sponsors/uvensys.webp" alt="Uvensys" height="64">
-</a>
-<a href="https://distrust.co?utm_campaign=github&utm_medium=referral&utm_content=anubis">
-  <img src="./docs/static/img/sponsors/distrust-logo.webp" alt="Distrust" height="64">
-</a>
-<a href="https://about.gitea.com?utm_campaign=github&utm_medium=referral&utm_content=anubis">
-  <img src="./docs/static/img/sponsors/gitea-logo.webp" alt="Gitea" height="64">
-</a>
-<a href="https://prolocation.net?utm_campaign=github&utm_medium=referral&utm_content=anubis">
-  <img src="./docs/static/img/sponsors/prolocation-logo.svg" alt="Prolocation" height="64">
-</a>
-<a href="https://terminaltrove.com/?utm_campaign=github&utm_medium=referral&utm_content=anubis&utm_source=abgh">
-  <img src="./docs/static/img/sponsors/terminal-trove.webp" alt="Terminal Trove" height="64">
-</a>
-<a href="https://canine.tools?utm_campaign=github&utm_medium=referral&utm_content=anubis">
-  <img src="./docs/static/img/sponsors/caninetools-logo.webp" alt="canine.tools" height="64">
-</a>
-<a href="https://weblate.org/">
-  <img src="./docs/static/img/sponsors/weblate-logo.webp" alt="Weblate" height="64">
-</a>
-<a href="https://uberspace.de/">
-  <img src="./docs/static/img/sponsors/uberspace-logo.webp" alt="Uberspace" height="64">
-</a>
-<a href="https://wildbase.xyz/">
-  <img src="./docs/static/img/sponsors/wildbase-logo.webp" alt="Wildbase" height="64">
-</a>
-<a href="https://emma.pet">
-  <img
-    src="./docs/static/img/sponsors/nepeat-logo.webp"
-    alt="Cat eyes over the word Emma in a serif font"
-    height="64"
-  />
-</a>
-<a href="https://fabulous.systems/">
-  <img
-    src="./docs/static/img/sponsors/fabulous-systems.webp"
-    alt="Cat eyes over the word Emma in a serif font"
-    height="64"
-  />
-</a>
-<a href="https://www.anexia.com/">
-  <img src="./docs/static/img/sponsors/anexia-cloudsolutions-logo.webp" alt="ANEXIA Cloud Solutions" height="64">
-</a>
-<a href="https://dd-wrt.com/">
-  <img src="./docs/static/img/sponsors/ddwrt-logo.webp" alt="embeDD GmbH" height="64">
-</a>
-<a href="https://www.qwertiko.de?utm_campaign=github&utm_medium=referral&utm_content=anubis">
-  <img src="./docs/static/img/sponsors/qwertiko-logo.webp" alt="Qwertiko" height="64">
-</a>
-<a href="https://wenet.pl/?utm_campaign=github&utm_medium=referral&utm_content=anubis">
-  <img src="./docs/static/img/sponsors/wenet-logo.webp" alt="Wenet" height="64">
-</a>
+---
 
-## Overview
+## 本地构建与测试
 
-Anubis is a Web AI Firewall Utility that [weighs the soul of your connection](https://en.wikipedia.org/wiki/Weighing_of_souls) using one or more challenges in order to protect upstream resources from scraper bots.
+仅需 **Go 1.24+**（无需 Node.js、Rust、WSL 或 MSYS）：
 
-This program is designed to help protect the small internet from the endless storm of requests that flood in from AI companies. Anubis is as lightweight as possible to ensure that everyone can afford to protect the communities closest to them.
+```powershell
+# 运行单元测试
+go test -v ./...
 
-Anubis is a bit of a nuclear response. This will result in your website being blocked from smaller scrapers and may inhibit "good bots" like the Internet Archive. You can configure [bot policy definitions](./docs/docs/admin/policies.mdx) to explicitly allowlist them and we are working on a curated set of "known good" bots to allow for a compromise between discoverability and uptime.
+# 自动拉取上游最新稳定版并组装发布 zip（产物在 dist\）
+.\build.ps1
 
-In most cases, you should not need this and can probably get by using Cloudflare to protect a given origin. However, for circumstances where you can't or won't use Cloudflare, Anubis is there for you.
+# 指定版本或架构
+.\build.ps1 -Version v1.29.0 -Arch arm64
+```
 
-If you want to try this out, visit the Anubis documentation site at [anubis.techaro.lol](https://anubis.techaro.lol).
+---
 
-## Support
+## 已知上游差异提示
 
-If you run into any issues running Anubis, please [open an issue](https://github.com/TecharoHQ/anubis/issues/new?template=Blank+issue). Please include all the information I would need to diagnose your issue.
-
-For live chat, please join the [Patreon](https://patreon.com/cadey) and ask in the Patron discord in the channel `#anubis`.
-
-## Star History
-
-<a href="https://www.star-history.com/#TecharoHQ/anubis&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=TecharoHQ/anubis&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=TecharoHQ/anubis&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=TecharoHQ/anubis&type=Date" />
- </picture>
-</a>
-
-## Packaging Status
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/anubis-anti-crawler.svg?columns=3)](https://repology.org/project/anubis-anti-crawler/versions)
-
-## Contributors
-
-<a href="https://github.com/TecharoHQ/anubis/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=TecharoHQ/anubis" />
-</a>
-
-Made with [contrib.rocks](https://contrib.rocks).
+- 截至上游 `v1.29.0`，`xess/xess.go` 仍使用 `filepath.Join` 拼接静态 CSS URL（在 Windows 上会输出反斜杠路径），现代浏览器通常会自动规范化 `/`；建议关注上游修复进展。
+- 本仓库代码遵循 **MIT License**（见 [LICENSE](LICENSE)）；打包分发的 `anubis.exe` 源自上游 `TecharoHQ/anubis`（同为 MIT License）。

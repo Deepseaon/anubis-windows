@@ -2,7 +2,7 @@
 
 **Anubis** 是一个基于 **SHA-256 工作量证明(Proof-of-Work)挑战**的 Web 反向代理,用于保护你的网站/后端服务免受 AI 爬虫和自动化抓取工具的侵扰。访客的浏览器需先完成一道计算挑战(对真人几乎无感),通过后才被放行到后端,从而挡掉绝大多数没有完整 JS 引擎的爬虫。
 
-本包是 [TecharoHQ/anubis](https://github.com/TecharoHQ/anubis) 的 **Windows / Windows Server 移植版**,开箱即用,无需 WSL、Docker 或编译环境。
+本包是 [TecharoHQ/anubis](https://github.com/TecharoHQ/anubis) 的 **Windows / Windows Server 官方二进制中文整合包**,开箱即用,无需 WSL、Docker 或编译环境。
 
 ---
 
@@ -13,7 +13,7 @@
 | `anubis.exe` | 主程序(反向代理 + 挑战服务) |
 | `anubisctl.exe` | 🎛️ 本地控制器:浏览器管理面板,启停/重启 Anubis、改配置、看实时日志 |
 | `控制器-Controller.cmd` | 双击启动控制器(自动开浏览器) |
-| `robots2policy.exe` | 辅助工具:把 robots.txt 转成 Anubis 策略 |
+| `anubis-robots2policy.exe` | 辅助工具:把 robots.txt 转成 Anubis 策略 |
 | `.env.example` | 配置文件模板(复制为 `.env` 使用) |
 | `启动-Start.cmd` | 双击:前台快速启动(测试用,Ctrl+C 停止) |
 | `安装服务-Install-Service.cmd` | 双击:安装/卸载为 Windows 服务(自动弹 UAC 请求管理员) |
@@ -112,30 +112,30 @@ Anubis 的所有配置都可以通过三种方式提供,优先级从高到低:
 
 1. **双击 `安装服务-Install-Service.cmd`**(会自动弹出 UAC 请求管理员权限,点「是」即可;默认装到 `C:\Program Files\Anubis`)。脚本会拷贝程序、生成默认 `.env`、注册服务并配置崩溃自动重启。
 
-2. **编辑配置**(至少设置 `TARGET`,并设置固定密钥):
+2. **编辑配置**(至少设置 `TARGET`,并设置固定密钥;官方 v1.27+ 服务模式固定读取 `%ProgramData%\Techaro\Anubis\anubis.env`):
    ```cmd
-   notepad "C:\Program Files\Anubis\.env"
+   notepad "C:\ProgramData\Techaro\Anubis\anubis.env"
    ```
 
 3. **启动 / 查看状态**(管理员 cmd):
    ```cmd
-   sc start anubis
-   sc query anubis
+   sc start Anubis
+   sc query Anubis
    ```
 
 常用管理命令(管理员 cmd):
 
 ```cmd
-sc stop anubis & sc start anubis      :: 改完配置后重启生效
-sc stop anubis                        :: 停止
-type "C:\Program Files\Anubis\anubis.log"   :: 查看日志
+sc stop Anubis & sc start Anubis      :: 改完配置后重启生效
+sc stop Anubis                        :: 停止
+type "C:\ProgramData\Techaro\Anubis\anubis-startup.log"   :: 查看启动日志
 ```
 
-卸载服务(保留文件):在 cmd 里执行 `安装服务-Install-Service.cmd -Uninstall`(同样会自动提权)。
+卸载服务(保留文件与配置):在 cmd 里执行 `安装服务-Install-Service.cmd -Uninstall`(同样会自动提权)。
 
-自定义安装目录:在 cmd 里执行 `安装服务-Install-Service.cmd -InstallDir D:\Anubis`。
+自定义程序安装目录:在 cmd 里执行 `安装服务-Install-Service.cmd -InstallDir D:\Anubis`。
 
-> **服务行为说明:** 服务模式没有控制台,所有日志写入安装目录下的 `anubis.log`。服务停止请求会触发优雅停机(5 秒内排空在途连接)。已通过 `sc.exe failure` 配置失败后 5s / 15s / 60s 自动重启。
+> **服务行为说明:** 官方 `anubis.exe` 在服务模式下固定读取 `%ProgramData%\Techaro\Anubis\anubis.env`,启动日志写入 `%ProgramData%\Techaro\Anubis\anubis-startup.log`。如果你是从旧版 `v1.25.0-windows` 升级,新版 `安装服务-Install-Service.cmd` 会自动将旧的 `.env` 迁移到新路径,详见 `docs\MIGRATION-v1.25-to-v1.29.md`。
 
 ---
 
@@ -229,7 +229,7 @@ A:直接双击 `.ps1` 在 Windows 上默认是用记事本打开,而且系统执
 A:Windows 10 17063+ 支持 `BIND_NETWORK=unix` 和 `unix://` 形式的 target,但 `--socket-mode` 文件权限在 Windows 上不生效(会被忽略)。一般用 TCP 即可。
 
 **Q:这是官方版本吗?会和上游有差异吗?**
-A:核心逻辑与上游完全一致(纯 Go,无功能删改)。移植仅针对 Windows 做了:跨平台资源构建、Windows 服务支持、unix socket 权限/错误码适配、URL 路径分隔符修正。详见 `docs\PORTING-NOTES.md`。
+A:包内的 `anubis.exe` 与 `anubis-robots2policy.exe` **直接来自上游 TecharoHQ/anubis 官方发布包**(并经过 SHA256 校验),与官方完全一致。本整合包在此基础上附加了本地图形化控制器 `anubisctl.exe`、一键中文脚本与配置生成器。
 
 ---
 

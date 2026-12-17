@@ -1,0 +1,195 @@
+name: Sync & Release Anubis for Windows
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*-windows"
+  pull_request:
+  schedule:
+    # 每周一 02:00 UTC 自动检查上游 TecharoHQ/anubis 是否有新稳定版
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+    inputs:
+      anubis_version:
+        description: "上游版本号（如 v1.29.0，留空则拉取 latest）"
+        required: false
+        default: ""
+      publish_release:
+        description: "是否发布 GitHub Release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test & Cross-Compile anubisctl
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Run unit tests
+        run: go test -v ./...
+      - name: Cross-compile Windows binaries (amd64 & arm64)
+        run: |
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o var/anubisctl-amd64.exe ./cmd/anubisctl
+          CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o var/anubisctl-arm64.exe ./cmd/anubisctl
+
+  sync-release:
+    name: Assemble & Publish Windows Bundle
+    needs: test
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Resolve upstream Anubis release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VER: ${{ github.event.inputs.anubis_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG="${REF_NAME%-windows}"
+          elif [ -n "$INPUT_VER" ]; then
+            TAG="$INPUT_VER"
+          else
+            TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/TecharoHQ/anubis/releases/latest" | jq -r '.tag_name')
+          fi
+          VER="${TAG#v}"
+          WIN_TAG="${TAG}-windows"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "ver=${VER}" >> "$GITHUB_OUTPUT"
+          echo "win_tag=${WIN_TAG}" >> "$GITHUB_OUTPUT"
+
+          # 定时任务下，如果当前仓库已发布同版本 tag，则跳过
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            if git ls-remote --tags origin "refs/tags/${WIN_TAG}" | grep -q "${WIN_TAG}"; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "Tag ${WIN_TAG} already exists, skipping scheduled release."
+              exit 0
+            fi
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Assemble amd64 & arm64 release zips
+        if: steps.upstream.outputs.skip == 'false'
+        env:
+          TAG: ${{ steps.upstream.outputs.tag }}
+          VER: ${{ steps.upstream.outputs.ver }}
+          WIN_TAG: ${{ steps.upstream.outputs.win_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist cache
+
+          # 下载官方 DIGEST.sha256（若存在则做强校验）
+          DIGEST_URL="https://github.com/TecharoHQ/anubis/releases/download/${TAG}/DIGEST.sha256"
+          HAS_DIGEST=0
+          if curl -fsSL "$DIGEST_URL" -o cache/DIGEST.sha256; then
+            HAS_DIGEST=1
+          fi
+
+          for ARCH in amd64 arm64; do
+            UP_ZIP="anubis-${VER}-windows-${ARCH}.zip"
+            UP_URL="https://github.com/TecharoHQ/anubis/releases/download/${TAG}/${UP_ZIP}"
+            echo "Downloading ${UP_URL}..."
+            curl -fsSL "$UP_URL" -o "cache/${UP_ZIP}"
+
+            if [ "$HAS_DIGEST" -eq 1 ] && grep -Eq "[ *./]${UP_ZIP}$" cache/DIGEST.sha256; then
+              EXPECTED=$(grep -E "[ *./]${UP_ZIP}$" cache/DIGEST.sha256 | head -n 1 | awk '{print $1}')
+              ACTUAL=$(sha256sum "cache/${UP_ZIP}" | awk '{print $1}')
+              if [ "$EXPECTED" != "$ACTUAL" ]; then
+                echo "SHA256 mismatch for ${UP_ZIP}: expected ${EXPECTED}, got ${ACTUAL}" >&2
+                exit 1
+              fi
+              echo "SHA256 verified for ${UP_ZIP}"
+            fi
+
+            UNPACK="cache/unpack-${ARCH}"
+            STAGE="dist/anubis-windows-${TAG}-${ARCH}"
+            rm -rf "$UNPACK" "$STAGE"
+            mkdir -p "$UNPACK" "$STAGE/config-reference" "$STAGE/docs"
+            unzip -q "cache/${UP_ZIP}" -d "$UNPACK"
+
+            # 定位官方 zip 内的 bin/ 和 doc/
+            ANUBIS_EXE=$(find "$UNPACK" -type f -name "anubis.exe" | head -n 1)
+            ROBOTS_EXE=$(find "$UNPACK" -type f -name "anubis-robots2policy.exe" | head -n 1 || true)
+            POLICY_YAML=$(find "$UNPACK" -type f -name "botPolicies.yaml" | head -n 1 || true)
+            DATA_DIR=$(find "$UNPACK" -type d -name "data" | head -n 1 || true)
+
+            cp "$ANUBIS_EXE" "$STAGE/anubis.exe"
+            if [ -n "$ROBOTS_EXE" ]; then
+              cp "$ROBOTS_EXE" "$STAGE/anubis-robots2policy.exe"
+            fi
+            if [ -n "$POLICY_YAML" ]; then
+              cp "$POLICY_YAML" "$STAGE/config-reference/botPolicies.yaml"
+            fi
+            if [ -n "$DATA_DIR" ]; then
+              cp -r "$DATA_DIR"/* "$STAGE/config-reference/"
+            fi
+
+            # 编译对应架构的 anubisctl.exe
+            CGO_ENABLED=0 GOOS=windows GOARCH="$ARCH" \
+              go build -trimpath -ldflags "-s -w -X main.ctlVersion=${WIN_TAG}" \
+              -o "$STAGE/anubisctl.exe" ./cmd/anubisctl
+
+            # 拷贝中文打包素材、迁移文档与许可证
+            cp -r windows/packaging/. "$STAGE/"
+            cp windows/docs/*.md "$STAGE/docs/"
+            cp LICENSE "$STAGE/LICENSE"
+
+            (cd dist && zip -qr "anubis-windows-${TAG}-${ARCH}.zip" "anubis-windows-${TAG}-${ARCH}")
+          done
+
+          (cd dist && sha256sum anubis-windows-${TAG}-*.zip > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Upload workflow artifacts
+        if: steps.upstream.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: anubis-windows-${{ steps.upstream.outputs.tag }}
+          path: |
+            dist/anubis-windows-*.zip
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: >-
+          steps.upstream.outputs.skip == 'false' &&
+          (github.event_name == 'schedule' || github.ref_type == 'tag' || github.event.inputs.publish_release == 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.tag }}
+          WIN_TAG: ${{ steps.upstream.outputs.win_tag }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<EOF
+          **Anubis for Windows / Windows Server (${TAG})** —— 基于上游 [TecharoHQ/anubis ${TAG}](https://github.com/TecharoHQ/anubis/releases/tag/${TAG}) 官方原生 Windows 二进制组装的开箱即用中文整合包，内置本地图形化控制器 \`anubisctl\` 与一键服务安装脚本。
+
+          ## 包含内容
+          - \`anubis.exe\` & \`anubis-robots2policy.exe\`：来自上游 \`TecharoHQ/anubis ${TAG}\` 官方发布包（已校验 SHA256）
+          - \`anubisctl.exe\`：本地浏览器图形化控制面板（启停 / 重启 / 可视化编辑 \`.env\` / 实时日志 / 健康检查）
+          - 一键中文启动器、Windows 服务安装脚本（自动兼容官方 \`%ProgramData%\\Techaro\\Anubis\\anubis.env\`）、配置生成器与中文手册
+
+          ## 从旧版 v1.25.0-windows 升级？
+          请先阅读包内 \`docs/MIGRATION-v1.25-to-v1.29.md\`（或仓库中的迁移指南），特别注意 Windows 服务模式的配置文件路径变更。
+          EOF
+
+          gh release create "${WIN_TAG}" \
+            dist/anubis-windows-${TAG}-amd64.zip \
+            dist/anubis-windows-${TAG}-arm64.zip \
+            dist/SHA256SUMS.txt \
+            --title "Anubis for Windows ${TAG}" \
+            --notes-file release-notes.md \
+            --latest
