@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     tags:
-      - "v*-windows"
+      - "v*-windows*"
   pull_request:
   schedule:
     # 每周一 02:00 UTC 自动检查上游 TecharoHQ/anubis 是否有新稳定版
@@ -60,15 +60,17 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$REF_TYPE" = "tag" ]; then
-            TAG="${REF_NAME%-windows}"
+            TAG="${REF_NAME%%-windows*}"
+            WIN_TAG="$REF_NAME"
           elif [ -n "$INPUT_VER" ]; then
             TAG="$INPUT_VER"
+            WIN_TAG="${TAG}-windows"
           else
             TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
               "https://api.github.com/repos/TecharoHQ/anubis/releases/latest" | jq -r '.tag_name')
+            WIN_TAG="${TAG}-windows"
           fi
           VER="${TAG#v}"
-          WIN_TAG="${TAG}-windows"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "ver=${VER}" >> "$GITHUB_OUTPUT"
           echo "win_tag=${WIN_TAG}" >> "$GITHUB_OUTPUT"
