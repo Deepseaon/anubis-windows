@@ -3,150 +3,1072 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Anubis 控制器</title>
+<title>Anubis Dashboard — 本地控制台</title>
 <style>
   :root {
-    --bg:#1a1625; --panel:#241d33; --panel2:#2e2542; --line:#3d3257;
-    --fg:#ece6f5; --muted:#a99fc4; --accent:#b48ead; --accent2:#a384e0;
-    --ok:#8fbf73; --warn:#e0c060; --danger:#e06c75; --code:#15111f;
+    --cf-orange: #f38020;
+    --cf-orange-soft: #fff4eb;
+    --cf-blue: #0051c3;
+    --cf-blue-hover: #003f99;
+    --cf-blue-soft: #eef5ff;
+    --bg: #f5f6f7;
+    --surface: #ffffff;
+    --surface-sub: #fafbfc;
+    --border: #d9dce1;
+    --border-light: #e7e9ed;
+    --text: #1d242b;
+    --text-2: #4b5563;
+    --text-3: #6b7280;
+    --ok: #067647;
+    --ok-bg: #ecfdf3;
+    --ok-bd: #abefc6;
+    --warn: #b54708;
+    --warn-bg: #fffaeb;
+    --warn-bd: #fedf89;
+    --danger: #d92d20;
+    --danger-bg: #fef3f2;
+    --danger-bd: #fecdca;
+    --radius: 8px;
+    --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
+    --shadow-md: 0 6px 20px rgba(16, 24, 40, .08);
+    --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
-  header{padding:14px 24px;background:linear-gradient(90deg,#2e2542,#241d33);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}
-  header h1{margin:0;font-size:18px}
-  header .sub{color:var(--muted);font-size:12px}
-  .container{max-width:1100px;margin:0 auto;padding:20px 24px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}
-  .statusbar{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
-  .dot{width:11px;height:11px;border-radius:50%;display:inline-block;margin-right:7px;vertical-align:middle}
-  .dot.green{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-  .dot.red{background:var(--danger)}
-  .dot.yellow{background:var(--warn);box-shadow:0 0 8px var(--warn)}
-  .stat{display:flex;flex-direction:column}
-  .stat .k{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
-  .stat .v{font-size:15px;font-weight:600}
-  .spacer{flex:1}
-  button{background:var(--accent2);color:#fff;border:0;padding:9px 16px;border-radius:7px;cursor:pointer;font:inherit;font-weight:600}
-  button.sec{background:var(--panel2);border:1px solid var(--line);color:var(--fg)}
-  button.danger{background:#7a3036}
-  button:hover{filter:brightness(1.12)}
-  button:disabled{opacity:.45;cursor:not-allowed;filter:none}
-  .btns{display:flex;gap:10px}
-  h2{font-size:15px;margin:0 0 14px;color:var(--accent)}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
-  @media(max-width:760px){.grid{grid-template-columns:1fr}}
-  label{display:block;color:var(--muted);font-size:12px;margin:8px 0 3px}
-  input,select{width:100%;padding:8px 10px;background:var(--code);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:inherit}
-  .inline{display:flex;align-items:center;gap:8px;margin-top:18px}
-  .inline input{width:16px;height:16px;accent-color:var(--accent2)}
-  .keyrow{display:flex;gap:8px}
-  .keyrow input{flex:1}
-  .logwin{background:#0d0a14;border:1px solid var(--line);border-radius:8px;height:340px;overflow-y:auto;padding:10px 12px;font:12px/1.5 "Cascadia Code",Consolas,monospace;white-space:pre-wrap;word-break:break-all}
-  .logline{color:#cfc5e6}
-  .logline.evt{color:var(--accent2)}
-  .loghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-  .toast{position:fixed;right:20px;bottom:20px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px 16px;opacity:0;transform:translateY(10px);transition:.25s}
-  .toast.show{opacity:1;transform:none}
-  .toast.err{border-color:var(--danger);color:var(--danger)}
-  .toast.ok{border-color:var(--ok);color:var(--ok)}
-  .muted{color:var(--muted);font-size:12px}
-  a{color:var(--accent)}
-  .raw{width:100%;height:200px;background:var(--code);color:var(--fg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 "Cascadia Code",Consolas,monospace;padding:10px;resize:vertical}
-  details summary{cursor:pointer;color:var(--muted);margin-top:6px}
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 var(--sans);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ---------- Top Header (Cloudflare Dashboard style) ---------- */
+  .topbar {
+    height: 56px;
+    flex: 0 0 56px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-light);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+    z-index: 20;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--text);
+    min-width: 216px;
+  }
+  .brand-logo {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #f6821f, #f38020);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(243, 128, 32, .32);
+  }
+  .brand-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--cf-orange);
+    background: var(--cf-orange-soft);
+    border: 1px solid #ffd9b8;
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+  .crumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-3);
+    font-size: 13px;
+  }
+  .crumb strong { color: var(--text); font-weight: 600; }
+  .spacer { flex: 1; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface-sub);
+    color: var(--text-2);
+  }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bd); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-bd); }
+  .pill.err { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-bd); }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+  }
+
+  /* ---------- Shell Layout ---------- */
+  .shell {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* ---------- Left Sidebar ---------- */
+  .sidebar {
+    width: 236px;
+    flex: 0 0 236px;
+    background: var(--surface);
+    border-right: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 10px;
+    overflow-y: auto;
+  }
+  .nav-group {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    padding: 12px 12px 6px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 6px;
+    color: var(--text-2);
+    font-weight: 500;
+    font-size: 13.5px;
+    cursor: pointer;
+    border: 0;
+    background: transparent;
+    width: 100%;
+    text-align: left;
+    transition: background .15s, color .15s;
+    position: relative;
+  }
+  .nav-item:hover { background: #f3f4f6; color: var(--text); }
+  .nav-item.active {
+    background: var(--cf-blue-soft);
+    color: var(--cf-blue);
+    font-weight: 600;
+  }
+  .nav-item.active::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 6px; bottom: 6px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--cf-blue);
+  }
+  .nav-item svg { width: 17px; height: 17px; flex: 0 0 17px; opacity: .85; }
+  .nav-badge {
+    margin-left: auto;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--cf-orange-soft);
+    color: var(--cf-orange);
+    font-weight: 600;
+  }
+  .sidebar-foot {
+    margin-top: auto;
+    padding: 12px;
+    border-top: 1px solid var(--border-light);
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .sidebar-foot a {
+    color: var(--cf-blue);
+    text-decoration: none;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sidebar-foot a:hover { text-decoration: underline; }
+
+  /* ---------- Main Content ---------- */
+  .main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 32px 88px;
+  }
+  .page { display: none; max-width: 1120px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  .page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .page-head h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -.2px;
+  }
+  .page-head p { margin: 0; color: var(--text-2); font-size: 13.5px; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font: 600 13px/1 var(--sans);
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    transition: background .15s, border-color .15s, box-shadow .15s;
+  }
+  .btn:hover:not(:disabled) { background: #f3f4f6; border-color: #bfc5ce; }
+  .btn.primary {
+    background: var(--cf-blue);
+    border-color: var(--cf-blue);
+    color: #fff;
+  }
+  .btn.primary:hover:not(:disabled) { background: var(--cf-blue-hover); border-color: var(--cf-blue-hover); }
+  .btn.orange {
+    background: var(--cf-orange);
+    border-color: var(--cf-orange);
+    color: #fff;
+  }
+  .btn.orange:hover:not(:disabled) { background: #df6f12; }
+  .btn.danger {
+    background: var(--surface);
+    border-color: var(--danger-bd);
+    color: var(--danger);
+  }
+  .btn.danger:hover:not(:disabled) { background: var(--danger-bg); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-light);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .card-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .card-head .sub { font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
+  .card-body { padding: 18px 20px; }
+
+  /* ---------- KPI Grid ---------- */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+  .kpi .label { font-size: 12px; color: var(--text-3); font-weight: 600; display: flex; justify-content: space-between; }
+  .kpi .val { font-size: 26px; font-weight: 700; margin: 6px 0 2px; letter-spacing: -.5px; }
+  .kpi .hint { font-size: 12px; color: var(--text-3); }
+
+  /* ---------- Overview 2-col (Main + Quick Actions Rail) ---------- */
+  .ov-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  /* Topology visual */
+  .topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px;
+    background: var(--surface-sub);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .topo-node {
+    flex: 1;
+    min-width: 140px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+  }
+  .topo-node.edge {
+    border-color: #f9b981;
+    background: var(--cf-orange-soft);
+  }
+  .topo-node .t-k { font-size: 11px; color: var(--text-3); font-weight: 600; text-transform: uppercase; }
+  .topo-node .t-v { font-size: 13px; font-weight: 700; font-family: var(--mono); word-break: break-all; margin-top: 3px; }
+  .topo-arrow { color: var(--text-3); font-weight: 700; font-size: 16px; }
+
+  .kv-list { display: grid; grid-template-columns: 120px 1fr; gap: 8px 12px; font-size: 13px; }
+  .kv-list .k { color: var(--text-3); }
+  .kv-list .v { font-family: var(--mono); color: var(--text); word-break: break-all; }
+
+  /* ---------- CF Setting Rows & Switches ---------- */
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .setting-row:last-child { border-bottom: 0; }
+  .setting-info { flex: 1; min-width: 0; }
+  .setting-info .title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .setting-info .code-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-2);
+    background: #f1f3f5;
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .setting-info .desc { font-size: 12.5px; color: var(--text-3); margin-top: 3px; }
+  .setting-ctrl { flex: 0 0 auto; min-width: 240px; display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+  .setting-ctrl.compact { min-width: auto; }
+
+  /* Toggle Switch */
+  .switch { position: relative; display: inline-block; width: 42px; height: 24px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0;
+    background: #cbd5e1;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: .2s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    height: 18px; width: 18px;
+    left: 3px; top: 3px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    transition: .2s;
+  }
+  .switch input:checked + .slider { background: var(--cf-blue); }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+
+  /* Inputs */
+  input[type="text"], input[type="password"], input[type="number"], select {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font: 13.5px var(--sans);
+  }
+  input.mono { font-family: var(--mono); font-size: 12.5px; }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--cf-blue);
+    box-shadow: 0 0 0 3px rgba(0, 81, 195, .12);
+  }
+
+  /* Difficulty Level Cards (CF Security Level style) */
+  .level-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .level-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    cursor: pointer;
+    background: var(--surface);
+    transition: border-color .15s, background .15s;
+  }
+  .level-card:hover { border-color: #94a3b8; }
+  .level-card.active {
+    border-color: var(--cf-blue);
+    background: var(--cf-blue-soft);
+    box-shadow: inset 0 0 0 1px var(--cf-blue);
+  }
+  .level-card .l-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13.5px; }
+  .level-card .l-num { font-family: var(--mono); font-size: 12px; color: var(--cf-blue); background: #fff; padding: 1px 7px; border-radius: 999px; border: 1px solid #bfdbfe; }
+  .level-card .l-desc { font-size: 12px; color: var(--text-3); margin-top: 5px; }
+
+  /* Raw Editor */
+  .raw-editor {
+    width: 100%;
+    min-height: 380px;
+    padding: 14px;
+    font: 13px/1.6 var(--mono);
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    resize: vertical;
+  }
+
+  /* Logs Console */
+  .log-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    background: var(--surface-sub);
+    border-bottom: 1px solid var(--border-light);
+  }
+  .chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .chip.active { background: var(--cf-blue); color: #fff; border-color: var(--cf-blue); }
+  .logwin {
+    background: #0f172a;
+    color: #cbd5e1;
+    height: 460px;
+    overflow-y: auto;
+    padding: 12px 14px;
+    font: 12px/1.55 var(--mono);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .logline { padding: 1px 0; }
+  .logline.evt { color: #fb923c; font-weight: 600; }
+  .logline.err { color: #f87171; }
+  .logline.warn { color: #fbbf24; }
+
+  /* Unsaved Changes Floating Bar (CF style) */
+  .dirty-bar {
+    position: fixed;
+    left: 256px; right: 24px; bottom: 16px;
+    max-width: 1080px;
+    margin: 0 auto;
+    background: #1d242b;
+    color: #fff;
+    padding: 12px 18px;
+    border-radius: 8px;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    transform: translateY(120px);
+    opacity: 0;
+    pointer-events: none;
+    transition: .2s ease;
+    z-index: 40;
+  }
+  .dirty-bar.show { transform: none; opacity: 1; pointer-events: auto; }
+  .dirty-bar .d-msg { font-size: 13.5px; display: flex; align-items: center; gap: 8px; }
+  .dirty-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cf-orange); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 68px; right: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--cf-blue);
+    border-radius: 6px;
+    padding: 11px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: .2s;
+    pointer-events: none;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.ok { border-left-color: var(--ok); }
+  .toast.err { border-left-color: var(--danger); }
+
+  @media (max-width: 960px) {
+    .kpi-grid, .level-grid { grid-template-columns: repeat(2, 1fr); }
+    .ov-grid { grid-template-columns: 1fr; }
+    .setting-row { flex-direction: column; align-items: stretch; }
+    .setting-ctrl { justify-content: flex-start; min-width: 0; }
+    .dirty-bar { left: 16px; right: 16px; }
+  }
+  @media (max-width: 720px) {
+    .sidebar { width: 64px; flex: 0 0 64px; padding: 10px 6px; }
+    .nav-group, .nav-item span, .nav-badge, .sidebar-foot { display: none; }
+    .nav-item { justify-content: center; padding: 10px; }
+    .brand { min-width: auto; }
+    .crumb { display: none; }
+    .main { padding: 16px 14px 88px; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>🛡️ Anubis 控制器</h1>
-  <span class="sub" id="verSub"></span>
+
+<!-- Topbar -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z"/>
+      </svg>
+    </div>
+    <span>Anubis</span>
+    <span class="brand-sub">Windows</span>
+  </div>
+
+  <div class="crumb">
+    <span>本地节点</span>
+    <span>/</span>
+    <strong id="crumbTitle">概览</strong>
+  </div>
+
+  <div class="spacer"></div>
+
+  <span class="pill" id="topStatusPill"><span class="dot"></span><span id="topStatusText">检测中…</span></span>
+  <span class="pill" id="verPill">v—</span>
+
+  <div class="btn-group">
+    <button class="btn primary" id="btnStart" onclick="act('start')">▶ 启动</button>
+    <button class="btn" id="btnRestart" onclick="act('restart')">⟳ 重启</button>
+    <button class="btn danger" id="btnStop" onclick="act('stop')">■ 停止</button>
+  </div>
 </header>
 
-<div class="container">
+<div class="shell">
+  <!-- Left Sidebar -->
+  <aside class="sidebar">
+    <div class="nav-group">监控与概览</div>
+    <button class="nav-item active" data-page="overview" onclick="go('overview','概览')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      <span>概览 Overview</span>
+    </button>
+    <button class="nav-item" data-page="logs" onclick="go('logs','实时日志')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      <span>实时日志 Logs</span>
+      <span class="nav-badge" id="logCountBadge">0</span>
+    </button>
 
-  <!-- 状态 + 控制 -->
-  <div class="card">
-    <div class="statusbar">
-      <div class="stat"><span class="k">状态</span><span class="v"><span class="dot red" id="dot"></span><span id="stateText">未知</span></span></div>
-      <div class="stat"><span class="k">健康</span><span class="v" id="health">—</span></div>
-      <div class="stat"><span class="k">PID</span><span class="v" id="pid">—</span></div>
-      <div class="stat"><span class="k">运行时长</span><span class="v" id="uptime">—</span></div>
-      <div class="spacer"></div>
-      <div class="btns">
-        <button id="btnStart" onclick="act('start')">▶ 启动</button>
-        <button id="btnRestart" class="sec" onclick="act('restart')">⟳ 重启</button>
-        <button id="btnStop" class="danger" onclick="act('stop')">■ 停止</button>
-      </div>
+    <div class="nav-group">防护与代理</div>
+    <button class="nav-item" data-page="security" onclick="go('security','安全与挑战')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>安全与挑战 Security</span>
+    </button>
+    <button class="nav-item" data-page="network" onclick="go('network','网络与源站')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      <span>网络与源站 Network</span>
+    </button>
+
+    <div class="nav-group">配置管理</div>
+    <button class="nav-item" data-page="raw" onclick="go('raw','原始配置 .env')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      <span>原始配置 .env</span>
+    </button>
+
+    <div class="sidebar-foot">
+      <div style="margin-bottom:6px">仅限本机访问 (127.0.0.1)</div>
+      <a href="#" onclick="openMetrics();return false">📊 打开 Prometheus 指标 ↗</a>
     </div>
-    <p class="muted" id="pathInfo" style="margin:14px 0 0"></p>
-  </div>
+  </aside>
 
-  <!-- 配置 -->
-  <div class="card">
-    <h2>配置(.env)</h2>
-    <div class="grid">
-      <div><label>监听地址 BIND</label><input id="BIND" placeholder=":8923"></div>
-      <div><label>难度 DIFFICULTY</label><input id="DIFFICULTY" placeholder="4"></div>
-      <div><label>后端 TARGET</label><input id="TARGET" placeholder="http://127.0.0.1:3000"></div>
-      <div><label>指标地址 METRICS_BIND</label><input id="METRICS_BIND" placeholder=":9090"></div>
-      <div style="grid-column:1/-1">
-        <label>签名密钥 ED25519_PRIVATE_KEY_HEX</label>
-        <div class="keyrow">
-          <input id="ED25519_PRIVATE_KEY_HEX" placeholder="点“生成”按钮">
-          <button class="sec" type="button" onclick="genKey()">生成</button>
+  <!-- Main Workspace -->
+  <main class="main">
+
+    <!-- ==================== PAGE: OVERVIEW ==================== -->
+    <section class="page active" id="page-overview">
+      <div class="page-head">
+        <div>
+          <h1>概览</h1>
+          <p>实时查看 Anubis 反向代理运行状态、PoW 挑战指标与快速防护开关。</p>
+        </div>
+        <button class="btn" onclick="poll();pollMetrics()">↺ 刷新状态</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="label"><span>已放行请求</span><span>PROXIED</span></div>
+          <div class="val" id="mProxied">—</div>
+          <div class="hint">通过验证并转发至源站</div>
+        </div>
+        <div class="kpi">
+          <div class="label"><span>已发放挑战</span><span>ISSUED</span></div>
+          <div class="val" id="mIssued">—</div>
+          <div class="hint">向可疑/新访客下发 PoW</div>
+        </div>
+        <div class="kpi">
+          <div class="label"><span>验证通过</span><span>VALIDATED</span></div>
+          <div class="val" id="mValidated" style="color:var(--ok)">—</div>
+          <div class="hint">成功完成工作量证明</div>
+        </div>
+        <div class="kpi">
+          <div class="label"><span>验证失败</span><span>FAILED</span></div>
+          <div class="val" id="mFailed" style="color:var(--danger)">—</div>
+          <div class="hint">无效解答或异常请求</div>
         </div>
       </div>
-      <div><label>日志级别 SLOG_LEVEL</label>
-        <select id="SLOG_LEVEL"><option value="">INFO(默认)</option><option>DEBUG</option><option>INFO</option><option>WARN</option><option>ERROR</option></select>
+
+      <div class="ov-grid">
+        <!-- Left: Topology & Runtime -->
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>代理流量拓扑</h2>
+                <div class="sub">访客流量经由 Anubis 完成 PoW 校验后转发至后端源站</div>
+              </div>
+              <span class="pill" id="ovHealthPill"><span class="dot"></span><span id="ovHealthText">—</span></span>
+            </div>
+            <div class="card-body">
+              <div class="topo">
+                <div class="topo-node">
+                  <div class="t-k">客户端流量</div>
+                  <div class="t-v" id="topoClient">前置代理 / 直连</div>
+                </div>
+                <div class="topo-arrow">→</div>
+                <div class="topo-node edge">
+                  <div class="t-k">Anubis 边缘监听</div>
+                  <div class="t-v" id="topoBind">:8923</div>
+                </div>
+                <div class="topo-arrow">→</div>
+                <div class="topo-node">
+                  <div class="t-k">受保护源站 TARGET</div>
+                  <div class="t-v" id="topoTarget">http://localhost:3000</div>
+                </div>
+              </div>
+
+              <div class="kv-list">
+                <div class="k">进程 PID</div><div class="v" id="ovPid">—</div>
+                <div class="k">运行时长</div><div class="v" id="ovUptime">—</div>
+                <div class="k">内核版本</div><div class="v" id="ovVer">—</div>
+                <div class="k">可执行文件</div><div class="v" id="ovExe">—</div>
+                <div class="k">配置文件</div><div class="v" id="ovEnv">—</div>
+                <div class="k">指标端点</div><div class="v" id="ovMetrics">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Cloudflare Quick Actions Rail -->
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>快速操作</h2>
+                <div class="sub">常用防护模式一键切换</div>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="title">防护强度（当前难度 <span class="code-tag" id="quickDiffTag">4</span>）</div>
+                <div class="desc">遭遇爬虫突发攻击时可临时切到严格模式</div>
+              </div>
+            </div>
+            <div style="padding:0 20px 14px;display:flex;gap:6px;flex-wrap:wrap">
+              <button class="chip" data-qdiff="2" onclick="setDiff(2)">低 (2)</button>
+              <button class="chip" data-qdiff="4" onclick="setDiff(4)">标准 (4)</button>
+              <button class="chip" data-qdiff="5" onclick="setDiff(5)">严格 (5)</button>
+              <button class="chip" data-qdiff="6" onclick="setDiff(6)">攻击模式 (6)</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="title">裸机直连模式</div>
+                <div class="desc">无前置反代时直接读取连接 IP</div>
+              </div>
+              <div class="setting-ctrl compact">
+                <label class="switch"><input type="checkbox" id="q_USE_REMOTE_ADDRESS" onchange="syncQuickBool('USE_REMOTE_ADDRESS',this.checked)"><span class="slider"></span></label>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="title">禁爬 robots.txt</div>
+                <div class="desc">自动返回禁止 AI 抓取的 robots.txt</div>
+              </div>
+              <div class="setting-ctrl compact">
+                <label class="switch"><input type="checkbox" id="q_SERVE_ROBOTS_TXT" onchange="syncQuickBool('SERVE_ROBOTS_TXT',this.checked)"><span class="slider"></span></label>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div><label>策略文件 POLICY_FNAME(可空)</label><input id="POLICY_FNAME" placeholder="留空=内置策略"></div>
-      <div style="grid-column:1/-1"><label>允许重定向域名 REDIRECT_DOMAINS(逗号分隔,可空)</label><input id="REDIRECT_DOMAINS" placeholder="例如 example.com,www.example.com"></div>
-      <div class="inline"><input type="checkbox" id="USE_REMOTE_ADDRESS"><label style="margin:0">裸机直连读取客户端 IP (USE_REMOTE_ADDRESS)</label></div>
-      <div class="inline"><input type="checkbox" id="SERVE_ROBOTS_TXT"><label style="margin:0">提供禁爬 robots.txt</label></div>
-      <div class="inline"><input type="checkbox" id="COOKIE_HTTP_ONLY"><label style="margin:0">Cookie 启用 HttpOnly (COOKIE_HTTP_ONLY)</label></div>
-      <div class="inline"><input type="checkbox" id="DYNAMIC_COOKIE_SUFFIX"><label style="margin:0">动态 Cookie 后缀 (DYNAMIC_COOKIE_SUFFIX, v1.28+)</label></div>
-    </div>
+    </section>
 
-    <details style="margin-top:14px">
-      <summary>高级:直接编辑原始 .env</summary>
-      <textarea class="raw" id="raw" oninput="rawEdited=true"></textarea>
-      <p class="muted">勾选/填写上方字段会覆盖此处;如需手填其它选项请在此编辑后保存。</p>
-    </details>
-
-    <div class="btns" style="margin-top:16px">
-      <button onclick="saveEnv()">💾 保存配置</button>
-      <button class="sec" onclick="loadEnv()">↺ 重新载入</button>
-      <span class="muted" style="align-self:center">保存后点“重启”生效;旧配置自动备份为 .env.bak</span>
-    </div>
-  </div>
-
-  <!-- 日志 -->
-  <div class="card">
-    <div class="loghead">
-      <h2 style="margin:0">实时日志</h2>
-      <div class="btns">
-        <label class="inline" style="margin:0"><input type="checkbox" id="autoscroll" checked> 自动滚动</label>
-        <button class="sec" onclick="clearLog()">清屏</button>
-        <a class="sec" href="#" onclick="openMetrics();return false" style="text-decoration:none;padding:9px 16px;border-radius:7px;border:1px solid var(--line);color:var(--fg)">指标页</a>
+    <!-- ==================== PAGE: SECURITY ==================== -->
+    <section class="page" id="page-security">
+      <div class="page-head">
+        <div>
+          <h1>安全与挑战</h1>
+          <p>配置工作量证明 (PoW) 难度、Ed25519 通行证签名密钥、Cookie 安全与自定义策略。</p>
+        </div>
       </div>
-    </div>
-    <div class="logwin" id="logwin"></div>
-  </div>
 
+      <!-- PoW Difficulty -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>挑战难度 (Security Level / PoW)</h2>
+            <div class="sub">决定客户端浏览器需要计算的 SHA-256 前导零位数，越大越耗时</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="level-grid">
+            <div class="level-card" data-diff="2" onclick="setDiff(2)">
+              <div class="l-top"><span>低（轻量）</span><span class="l-num">2</span></div>
+              <div class="l-desc">几乎瞬间通过，适合低算力设备或测试环境。</div>
+            </div>
+            <div class="level-card" data-diff="4" onclick="setDiff(4)">
+              <div class="l-top"><span>标准（推荐）</span><span class="l-num">4</span></div>
+              <div class="l-desc">生产环境默认推荐，真人无感，挡掉绝大多数爬虫。</div>
+            </div>
+            <div class="level-card" data-diff="5" onclick="setDiff(5)">
+              <div class="l-top"><span>严格</span><span class="l-num">5</span></div>
+              <div class="l-desc">显著提高抓取成本，低端手机可能等待数秒。</div>
+            </div>
+            <div class="level-card" data-diff="6" onclick="setDiff(6)">
+              <div class="l-top"><span>Under Attack</span><span class="l-num">6</span></div>
+              <div class="l-desc">紧急防御高并发 AI 爬虫或恶意扫描时启用。</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;max-width:300px">
+            <span style="font-size:12.5px;color:var(--text-3);white-space:nowrap">自定义数值 <span class="code-tag">DIFFICULTY</span></span>
+            <input type="number" id="DIFFICULTY" min="1" max="16" placeholder="4" oninput="markDirty();updateDiffUI()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Signing Key -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Ed25519 签名密钥</h2>
+            <div class="sub">生产环境务必设置固定密钥，否则每次重启后所有访客通行 Cookie 会失效</div>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">私钥 Hex <span class="code-tag">ED25519_PRIVATE_KEY_HEX</span></div>
+            <div class="desc">64 位十六进制随机字符串（32 字节密码学随机源）</div>
+          </div>
+          <div class="setting-ctrl" style="min-width:420px;flex:1;max-width:540px">
+            <input type="password" class="mono" id="ED25519_PRIVATE_KEY_HEX" placeholder="未设置（重启后 Cookie 失效）" oninput="markDirty()" />
+            <button class="btn" type="button" onclick="toggleKeyVis()" title="显示/隐藏">👁</button>
+            <button class="btn" type="button" onclick="copyKey()" title="复制">复制</button>
+            <button class="btn orange" type="button" onclick="genKey()">生成密钥</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cookie & Policy Settings -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Cookie 安全与策略规则</h2>
+            <div class="sub">适配上游 Anubis v1.26 ~ v1.29 安全特性</div>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">Cookie 启用 HttpOnly <span class="code-tag">COOKIE_HTTP_ONLY</span></div>
+            <div class="desc">阻止前端脚本读取 Anubis 认证 Cookie，提升 XSS 防护。</div>
+          </div>
+          <div class="setting-ctrl compact">
+            <label class="switch"><input type="checkbox" id="COOKIE_HTTP_ONLY" onchange="markDirty()"><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">动态 Cookie 名称后缀 <span class="code-tag">DYNAMIC_COOKIE_SUFFIX</span></div>
+            <div class="desc">v1.27+ 默认行为：根据配置自动生成 Cookie 后缀，防止修改配置后陷入循环挑战。</div>
+          </div>
+          <div class="setting-ctrl compact">
+            <label class="switch"><input type="checkbox" id="DYNAMIC_COOKIE_SUFFIX" onchange="markDirty()"><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">提供禁爬 robots.txt <span class="code-tag">SERVE_ROBOTS_TXT</span></div>
+            <div class="desc">直接由 Anubis 响应禁止爬虫抓取的默认 robots.txt。</div>
+          </div>
+          <div class="setting-ctrl compact">
+            <label class="switch"><input type="checkbox" id="SERVE_ROBOTS_TXT" onchange="markDirty();syncQuickFromMain()"><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">允许重定向域名白名单 <span class="code-tag">REDIRECT_DOMAINS</span></div>
+            <div class="desc">逗号分隔的允许跳转域名（留空则不限制），推荐生产环境显式配置。</div>
+          </div>
+          <div class="setting-ctrl" style="min-width:300px">
+            <input type="text" class="mono" id="REDIRECT_DOMAINS" placeholder="example.com,www.example.com" oninput="markDirty()" />
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">自定义策略文件 <span class="code-tag">POLICY_FNAME</span></div>
+            <div class="desc">留空使用内置默认策略；如需自定义，建议放在独立文件（不要直接修改 config-reference）。</div>
+          </div>
+          <div class="setting-ctrl" style="min-width:300px">
+            <input type="text" class="mono" id="POLICY_FNAME" placeholder="留空 = 使用内置默认策略" oninput="markDirty()" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE: NETWORK ==================== -->
+    <section class="page" id="page-network">
+      <div class="page-head">
+        <div>
+          <h1>网络与源站</h1>
+          <p>管理 Anubis 监听地址、后端源站目标、真实客户端 IP 传递与 Prometheus 指标监听。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>边缘监听与源站转发</h2>
+            <div class="sub">修改监听地址或源站后需要重启 Anubis 生效</div>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">监听地址 <span class="code-tag">BIND</span></div>
+            <div class="desc">Anubis 对外（或对前置代理）监听的地址与端口，如 `:8923` 或 `127.0.0.1:8923`。</div>
+          </div>
+          <div class="setting-ctrl">
+            <input type="text" class="mono" id="BIND" placeholder=":8923" oninput="markDirty();updateTopo()" />
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">受保护的后端源站 <span class="code-tag">TARGET</span></div>
+            <div class="desc">挑战通过后流量反代到的真实服务地址，如 `http://127.0.0.1:3000`。</div>
+          </div>
+          <div class="setting-ctrl">
+            <input type="text" class="mono" id="TARGET" placeholder="http://localhost:3000" oninput="markDirty();updateTopo()" />
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">指标与健康检查地址 <span class="code-tag">METRICS_BIND</span></div>
+            <div class="desc">提供 `/healthz` 探针与 `/metrics` Prometheus 指标，建议仅监听本机。</div>
+          </div>
+          <div class="setting-ctrl">
+            <input type="text" class="mono" id="METRICS_BIND" placeholder=":9090" oninput="markDirty()" />
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">日志级别 <span class="code-tag">SLOG_LEVEL</span></div>
+            <div class="desc">生产环境推荐 `INFO`，排障时可临时切换为 `DEBUG`。</div>
+          </div>
+          <div class="setting-ctrl">
+            <select id="SLOG_LEVEL" onchange="markDirty()">
+              <option value="">INFO（默认）</option>
+              <option value="DEBUG">DEBUG</option>
+              <option value="INFO">INFO</option>
+              <option value="WARN">WARN</option>
+              <option value="ERROR">ERROR</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>客户端真实 IP 解析</h2>
+            <div class="sub">根据是否部署在 IIS ARR / nginx / Caddy / Cloudflare 之后正确配置</div>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">裸机直连读取客户端 IP <span class="code-tag">USE_REMOTE_ADDRESS</span></div>
+            <div class="desc">没有前置反代时开启；如果前面还有 nginx / IIS ARR / CDN，请保持关闭。</div>
+          </div>
+          <div class="setting-ctrl compact">
+            <label class="switch"><input type="checkbox" id="USE_REMOTE_ADDRESS" onchange="markDirty();syncQuickFromMain();updateTopo()"><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="title">自定义真实 IP 请求头 <span class="code-tag">CUSTOM_REAL_IP_HEADER</span></div>
+            <div class="desc">当前置代理不发送 `X-Real-IP` 时指定（例如 `CF-Connecting-IP` 或 `X-Forwarded-For`）。</div>
+          </div>
+          <div class="setting-ctrl">
+            <input type="text" class="mono" id="CUSTOM_REAL_IP_HEADER" placeholder="留空默认 X-Real-IP" oninput="markDirty()" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE: RAW .ENV ==================== -->
+    <section class="page" id="page-raw">
+      <div class="page-head">
+        <div>
+          <h1>原始配置 (.env)</h1>
+          <p>直接查看或编辑原始环境变量文件；保存时会自动将旧配置备份为 <code>.env.bak</code>。</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn" onclick="loadEnv()">↺ 从磁盘重载</button>
+          <button class="btn primary" onclick="saveEnv(false)">💾 保存配置</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 id="rawPathTitle">.env</h2>
+            <div class="sub">手动修改此处内容并保存时，将优先以原始文本为准</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <textarea class="raw-editor" id="raw" spellcheck="false" oninput="rawEdited=true;markDirty()"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE: LIVE LOGS ==================== -->
+    <section class="page" id="page-logs">
+      <div class="page-head">
+        <div>
+          <h1>实时日志 (Instant Logs)</h1>
+          <p>通过 SSE 实时流式接收 Anubis 进程标准输出与错误日志。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="log-toolbar">
+          <input type="text" id="logSearch" placeholder="按关键字过滤日志…" style="max-width:260px" oninput="renderLogs()" />
+          <div class="btn-group">
+            <button class="chip active" data-lvl="ALL" onclick="setLogLvl('ALL')">全部</button>
+            <button class="chip" data-lvl="INFO" onclick="setLogLvl('INFO')">INFO</button>
+            <button class="chip" data-lvl="WARN" onclick="setLogLvl('WARN')">WARN</button>
+            <button class="chip" data-lvl="ERROR" onclick="setLogLvl('ERROR')">ERROR</button>
+          </div>
+          <div class="spacer"></div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2);cursor:pointer">
+            <input type="checkbox" id="autoscroll" checked /> 自动滚动
+          </label>
+          <button class="btn" onclick="copyLogs()">复制日志</button>
+          <button class="btn" onclick="clearLog()">清屏</button>
+        </div>
+        <div class="logwin" id="logwin"></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Sticky Unsaved Changes Bar -->
+<div class="dirty-bar" id="dirtyBar">
+  <div class="d-msg"><span class="dirty-dot"></span><span>您有未保存的配置更改，保存并重启 Anubis 后生效。</span></div>
+  <div class="btn-group">
+    <button class="btn" style="background:transparent;color:#e5e7eb;border-color:#4b5563" onclick="loadEnv()">放弃更改</button>
+    <button class="btn" onclick="saveEnv(false)">仅保存</button>
+    <button class="btn orange" onclick="saveEnv(true)">保存并重启</button>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
 
 <script>
 const $ = id => document.getElementById(id);
+
+const FIELDS = [
+  "BIND", "DIFFICULTY", "TARGET", "METRICS_BIND",
+  "ED25519_PRIVATE_KEY_HEX", "SLOG_LEVEL", "POLICY_FNAME",
+  "REDIRECT_DOMAINS", "CUSTOM_REAL_IP_HEADER"
+];
+const BOOLS = [
+  "USE_REMOTE_ADDRESS", "SERVE_ROBOTS_TXT",
+  "COOKIE_HTTP_ONLY", "DYNAMIC_COOKIE_SUFFIX"
+];
+
 let rawEdited = false;
+let isDirty = false;
 let metricsURL = "";
+let allLogs = [];
+let logLevelFilter = "ALL";
+let isRunning = false;
 
-const FIELDS = ["BIND","DIFFICULTY","TARGET","METRICS_BIND","ED25519_PRIVATE_KEY_HEX","SLOG_LEVEL","POLICY_FNAME","REDIRECT_DOMAINS"];
-const BOOLS  = ["USE_REMOTE_ADDRESS","SERVE_ROBOTS_TXT","COOKIE_HTTP_ONLY","DYNAMIC_COOKIE_SUFFIX"];
+function go(page, title) {
+  document.querySelectorAll(".page").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+  $("page-" + page).classList.add("active");
+  const nav = document.querySelector('.nav-item[data-page="' + page + '"]');
+  if (nav) nav.classList.add("active");
+  $("crumbTitle").textContent = title;
+}
 
-function toast(msg, kind="") {
-  const t = $("toast"); t.textContent = msg; t.className = "toast show " + kind;
-  setTimeout(() => t.className = "toast", 2200);
+function toast(msg, kind = "") {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast show " + kind;
+  clearTimeout(toast._tm);
+  toast._tm = setTimeout(() => t.className = "toast", 2600);
+}
+
+function markDirty() {
+  isDirty = true;
+  $("dirtyBar").classList.add("show");
+}
+function clearDirty() {
+  isDirty = false;
+  rawEdited = false;
+  $("dirtyBar").classList.remove("show");
 }
 
 async function api(path, opts) {
@@ -156,98 +1078,305 @@ async function api(path, opts) {
   return data;
 }
 
-// ---------- 状态轮询 ----------
+function fmtDur(sec) {
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return (d ? d + "d " : "") + (h ? h + "h " : "") + (m ? m + "m " : "") + s + "s";
+}
+
+function fmtNum(n) {
+  if (n === undefined || n === null) return "—";
+  return Number(n).toLocaleString("zh-CN");
+}
+
+// ---------- State & Metrics Polling ----------
 async function poll() {
   try {
     const s = await api("/api/state");
     metricsURL = s.metricsURL;
-    $("verSub").textContent = s.version + "  ·  控制目标: " + s.anubisPath;
-    $("pathInfo").textContent = "工作目录:" + s.workDir + "    配置文件:" + s.envPath + "    指标:" + s.metricsURL;
-    const running = s.running;
-    $("stateText").textContent = running ? "运行中" : "已停止";
-    $("pid").textContent = running ? s.pid : "—";
-    $("uptime").textContent = running ? fmtDur(s.uptime) : "—";
+    isRunning = !!s.running;
+
+    $("verPill").textContent = s.version || "unknown";
+    $("ovVer").textContent = (s.version || "unknown") + (s.ctlVersion ? "  (ctl " + s.ctlVersion + ")" : "");
+    $("ovPid").textContent = isRunning ? s.pid : "—";
+    $("ovUptime").textContent = isRunning ? fmtDur(s.uptime) : "—";
+    $("ovExe").textContent = s.anubisPath || "—";
+    $("ovEnv").textContent = s.envPath || "—";
+    $("ovMetrics").textContent = s.metricsURL || "—";
+    $("rawPathTitle").textContent = s.envPath || ".env";
+
     const h = s.health;
-    $("health").textContent = {healthy:"健康",starting:"启动中",unhealthy:"异常",stopped:"已停止"}[h] || h;
-    const dot = $("dot");
-    dot.className = "dot " + (h==="healthy" ? "green" : (running ? "yellow" : "red"));
-    $("btnStart").disabled = running;
-    $("btnStop").disabled = !running;
-    if (s.exitErr) { /* show once */ }
-  } catch(e) { /* controller maybe restarting */ }
-}
-function fmtDur(sec){ const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60; return (h?h+"h":"")+(m?m+"m":"")+s+"s"; }
+    const hMap = { healthy: "运行中 · 健康", starting: "启动中…", unhealthy: "异常", stopped: "已停止" };
+    const pillClass = h === "healthy" ? "ok" : (isRunning ? "warn" : "err");
 
-// ---------- 动作 ----------
-async function act(which) {
-  try { await api("/api/"+which, {method:"POST"}); toast("已"+({start:"启动",stop:"停止",restart:"重启"}[which]), "ok"); poll(); }
-  catch(e){ toast("失败:"+e.message, "err"); }
+    $("topStatusPill").className = "pill " + pillClass;
+    $("topStatusText").textContent = hMap[h] || h;
+    $("ovHealthPill").className = "pill " + pillClass;
+    $("ovHealthText").textContent = hMap[h] || h;
+
+    $("btnStart").disabled = isRunning;
+    $("btnStop").disabled = !isRunning;
+  } catch (e) {
+    $("topStatusPill").className = "pill err";
+    $("topStatusText").textContent = "控制器断开";
+  }
 }
 
-// ---------- 配置 ----------
-async function loadEnv() {
-  const d = await api("/api/env");
-  $("raw").value = d.content; rawEdited = false;
-  const map = parseEnv(d.content);
-  for (const k of FIELDS) $(k).value = map[k] || "";
-  for (const k of BOOLS) $(k).checked = (map[k]||"").toLowerCase() === "true";
-}
-function parseEnv(text){
-  const m={}; text.split(/\r?\n/).forEach(l=>{ l=l.trim(); if(!l||l[0]==="#")return; const i=l.indexOf("="); if(i>0) m[l.slice(0,i).trim()]=l.slice(i+1).trim(); }); return m;
-}
-function buildEnvFromForm(existing) {
-  // start from existing raw to preserve unknown keys/comments, then override known fields
-  const map = parseEnv(existing);
-  for (const k of FIELDS) { const v=$(k).value.trim(); if(v) map[k]=v; else delete map[k]; }
-  for (const k of BOOLS) { if($(k).checked) map[k]="true"; else delete map[k]; }
-  if (!map["BIND_NETWORK"]) map["BIND_NETWORK"]="tcp";
-  // rebuild: keep comment header, then keys
-  const lines = ["# 由 Anubis 控制器管理"];
-  const order = ["BIND","BIND_NETWORK","TARGET","DIFFICULTY","METRICS_BIND","USE_REMOTE_ADDRESS","ED25519_PRIVATE_KEY_HEX","REDIRECT_DOMAINS","COOKIE_HTTP_ONLY","DYNAMIC_COOKIE_SUFFIX","SERVE_ROBOTS_TXT","POLICY_FNAME","SLOG_LEVEL"];
-  const seen = new Set();
-  for (const k of order) if (k in map) { lines.push(k+"="+map[k]); seen.add(k); }
-  for (const k in map) if (!seen.has(k)) lines.push(k+"="+map[k]);
-  return lines.join("\n")+"\n";
-}
-async function saveEnv() {
+async function pollMetrics() {
   try {
-    let content;
-    if (rawEdited) content = $("raw").value;           // 用户手改了原始文本,以它为准
-    else content = buildEnvFromForm($("raw").value);
-    await api("/api/env", {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify({content})});
-    toast("已保存,点“重启”生效", "ok");
-    await loadEnv();
-  } catch(e){ toast("保存失败:"+e.message, "err"); }
+    const m = await api("/api/metrics");
+    if (!m.available) {
+      $("mProxied").textContent = "—";
+      $("mIssued").textContent = "—";
+      $("mValidated").textContent = "—";
+      $("mFailed").textContent = "—";
+      return;
+    }
+    $("mProxied").textContent = fmtNum(m.proxied);
+    $("mIssued").textContent = fmtNum(m.issued);
+    $("mValidated").textContent = fmtNum(m.validated);
+    $("mFailed").textContent = fmtNum(m.failed);
+  } catch (e) { /* ignore */ }
 }
-async function genKey() {
-  const d = await api("/api/genkey", {method:"POST"});
-  $("ED25519_PRIVATE_KEY_HEX").value = d.key; rawEdited = false;
-  toast("已生成密钥(记得保存)", "ok");
-}
-function openMetrics(){ if(metricsURL) window.open(metricsURL+"/metrics","_blank"); }
 
-// ---------- 日志流 ----------
-function addLine(text){
+// ---------- Process Actions ----------
+async function act(which) {
+  try {
+    await api("/api/" + which, { method: "POST" });
+    toast("已" + ({ start: "启动", stop: "停止", restart: "重启" }[which]) + " Anubis", "ok");
+    poll();
+    setTimeout(pollMetrics, 1000);
+  } catch (e) {
+    toast("操作失败：" + e.message, "err");
+  }
+}
+
+// ---------- Env Config ----------
+async function loadEnv() {
+  try {
+    const d = await api("/api/env");
+    $("raw").value = d.content;
+    const map = parseEnv(d.content);
+    for (const k of FIELDS) {
+      if ($(k)) $(k).value = map[k] || "";
+    }
+    for (const k of BOOLS) {
+      if ($(k)) $(k).checked = (map[k] || "").toLowerCase() === "true";
+    }
+    clearDirty();
+    updateDiffUI();
+    syncQuickFromMain();
+    updateTopo();
+  } catch (e) {
+    toast("读取配置失败：" + e.message, "err");
+  }
+}
+
+function parseEnv(text) {
+  const m = {};
+  text.split(/\r?\n/).forEach(l => {
+    l = l.trim();
+    if (!l || l[0] === "#") return;
+    const i = l.indexOf("=");
+    if (i > 0) m[l.slice(0, i).trim()] = l.slice(i + 1).trim();
+  });
+  return m;
+}
+
+function buildEnvFromForm(existing) {
+  const map = parseEnv(existing);
+  for (const k of FIELDS) {
+    const v = $(k).value.trim();
+    if (v) map[k] = v; else delete map[k];
+  }
+  for (const k of BOOLS) {
+    if ($(k).checked) map[k] = "true"; else delete map[k];
+  }
+  if (!map["BIND_NETWORK"]) map["BIND_NETWORK"] = "tcp";
+
+  const lines = ["# 由 Anubis Dashboard 控制器管理"];
+  const order = [
+    "BIND", "BIND_NETWORK", "TARGET", "DIFFICULTY", "METRICS_BIND",
+    "USE_REMOTE_ADDRESS", "CUSTOM_REAL_IP_HEADER",
+    "ED25519_PRIVATE_KEY_HEX", "REDIRECT_DOMAINS",
+    "COOKIE_HTTP_ONLY", "DYNAMIC_COOKIE_SUFFIX",
+    "SERVE_ROBOTS_TXT", "POLICY_FNAME", "SLOG_LEVEL"
+  ];
+  const seen = new Set();
+  for (const k of order) {
+    if (k in map) { lines.push(k + "=" + map[k]); seen.add(k); }
+  }
+  for (const k in map) {
+    if (!seen.has(k)) lines.push(k + "=" + map[k]);
+  }
+  return lines.join("\n") + "\n";
+}
+
+async function saveEnv(andRestart) {
+  try {
+    const content = rawEdited ? $("raw").value : buildEnvFromForm($("raw").value);
+    await api("/api/env", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content })
+    });
+    await loadEnv();
+    if (andRestart) {
+      await api("/api/restart", { method: "POST" });
+      toast("配置已保存并重启 Anubis", "ok");
+      poll();
+    } else {
+      toast("配置已保存（旧配置已备份为 .env.bak）", "ok");
+    }
+  } catch (e) {
+    toast("保存失败：" + e.message, "err");
+  }
+}
+
+// ---------- UI Sync Helpers ----------
+function setDiff(val) {
+  $("DIFFICULTY").value = String(val);
+  updateDiffUI();
+  markDirty();
+}
+
+function updateDiffUI() {
+  const v = ($("DIFFICULTY").value || "4").trim();
+  $("quickDiffTag").textContent = v;
+  document.querySelectorAll(".level-card").forEach(el => {
+    el.classList.toggle("active", el.dataset.diff === v);
+  });
+  document.querySelectorAll("[data-qdiff]").forEach(el => {
+    el.classList.toggle("active", el.dataset.qdiff === v);
+  });
+}
+
+function syncQuickBool(key, checked) {
+  $(key).checked = checked;
+  markDirty();
+  updateTopo();
+}
+
+function syncQuickFromMain() {
+  $("q_USE_REMOTE_ADDRESS").checked = $("USE_REMOTE_ADDRESS").checked;
+  $("q_SERVE_ROBOTS_TXT").checked = $("SERVE_ROBOTS_TXT").checked;
+}
+
+function updateTopo() {
+  $("topoBind").textContent = $("BIND").value.trim() || ":8923";
+  $("topoTarget").textContent = $("TARGET").value.trim() || "http://localhost:3000";
+  $("topoClient").textContent = $("USE_REMOTE_ADDRESS").checked ? "公网直连 (RemoteAddr)" : "前置反代 (X-Real-IP)";
+}
+
+async function genKey() {
+  try {
+    const d = await api("/api/genkey", { method: "POST" });
+    $("ED25519_PRIVATE_KEY_HEX").value = d.key;
+    $("ED25519_PRIVATE_KEY_HEX").type = "text";
+    rawEdited = false;
+    markDirty();
+    toast("已生成新 Ed25519 密钥，请点击保存生效", "ok");
+  } catch (e) {
+    toast("生成密钥失败：" + e.message, "err");
+  }
+}
+
+function toggleKeyVis() {
+  const inp = $("ED25519_PRIVATE_KEY_HEX");
+  inp.type = inp.type === "password" ? "text" : "password";
+}
+
+async function copyKey() {
+  const v = $("ED25519_PRIVATE_KEY_HEX").value;
+  if (!v) return toast("当前未填写密钥", "err");
+  await navigator.clipboard.writeText(v);
+  toast("密钥已复制到剪贴板", "ok");
+}
+
+function openMetrics() {
+  if (metricsURL) window.open(metricsURL + "/metrics", "_blank");
+}
+
+// ---------- Live Logs ----------
+function classifyLog(line) {
+  if (line.startsWith("===")) return "evt";
+  const u = line.toUpperCase();
+  if (u.includes("LEVEL=ERROR") || u.includes('"LEVEL":"ERROR"') || u.includes(" ERROR ")) return "err";
+  if (u.includes("LEVEL=WARN") || u.includes('"LEVEL":"WARN"') || u.includes(" WARN ")) return "warn";
+  return "";
+}
+
+function matchesFilter(line) {
+  if (logLevelFilter !== "ALL") {
+    const u = line.toUpperCase();
+    if (!u.includes("LEVEL=" + logLevelFilter) && !u.includes('"' + logLevelFilter + '"') && !u.includes(" " + logLevelFilter + " ")) {
+      return false;
+    }
+  }
+  const q = ($("logSearch").value || "").trim().toLowerCase();
+  if (q && !line.toLowerCase().includes(q)) return false;
+  return true;
+}
+
+function appendLogDOM(line) {
   const win = $("logwin");
   const div = document.createElement("div");
-  div.className = "logline" + (text.startsWith("===") ? " evt" : "");
-  div.textContent = text;
+  const cls = classifyLog(line);
+  div.className = "logline" + (cls ? " " + cls : "");
+  div.textContent = line;
   win.appendChild(div);
-  while (win.childElementCount > 3000) win.removeChild(win.firstChild);
+  while (win.childElementCount > 2500) win.removeChild(win.firstChild);
   if ($("autoscroll").checked) win.scrollTop = win.scrollHeight;
 }
-function clearLog(){ $("logwin").innerHTML = ""; }
-function startLogStream(){
-  const es = new EventSource("/api/logs/stream");
-  es.onmessage = e => addLine(e.data);
-  es.onerror = () => { /* auto-reconnect by EventSource */ };
+
+function renderLogs() {
+  const win = $("logwin");
+  win.innerHTML = "";
+  for (const line of allLogs) {
+    if (matchesFilter(line)) appendLogDOM(line);
+  }
 }
 
-// ---------- 启动 ----------
+function setLogLvl(lvl) {
+  logLevelFilter = lvl;
+  document.querySelectorAll("[data-lvl]").forEach(el => {
+    el.classList.toggle("active", el.dataset.lvl === lvl);
+  });
+  renderLogs();
+}
+
+function clearLog() {
+  allLogs = [];
+  $("logwin").innerHTML = "";
+  $("logCountBadge").textContent = "0";
+}
+
+async function copyLogs() {
+  const text = allLogs.filter(matchesFilter).join("\n");
+  await navigator.clipboard.writeText(text);
+  toast("已复制当前过滤日志", "ok");
+}
+
+function startLogStream() {
+  const es = new EventSource("/api/logs/stream");
+  es.onmessage = e => {
+    allLogs.push(e.data);
+    if (allLogs.length > 3000) allLogs.shift();
+    $("logCountBadge").textContent = String(allLogs.length);
+    if (matchesFilter(e.data)) appendLogDOM(e.data);
+  };
+  es.onerror = () => {};
+}
+
+// ---------- Boot ----------
 loadEnv();
 startLogStream();
 poll();
+pollMetrics();
 setInterval(poll, 2000);
+setInterval(pollMetrics, 4000);
 </script>
 </body>
 </html>

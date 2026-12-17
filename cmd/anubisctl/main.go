@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -86,6 +87,7 @@ func main() {
 	mux.HandleFunc("/api/genkey", c.handleGenKey)
 	mux.HandleFunc("/api/logs", c.handleLogs)
 	mux.HandleFunc("/api/logs/stream", c.handleLogStream)
+	mux.HandleFunc("/api/metrics", c.handleMetrics)
 
 	url := "http://" + *listenAddr + "/"
 	log.Printf("Anubis 控制器已启动:%s", url)
@@ -409,6 +411,69 @@ func (c *controller) handleGenKey(w http.ResponseWriter, r *http.Request) {
 
 func (c *controller) handleLogs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"lines": c.logBuf.snapshot()})
+}
+
+func (c *controller) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	url := c.metricsURL() + "/metrics"
+	if !c.running() {
+		writeJSON(w, map[string]any{"available": false, "url": url})
+		return
+	}
+	client := http.Client{Timeout: 1500 * time.Millisecond}
+	resp, err := client.Get(url)
+	if err != nil {
+		writeJSON(w, map[string]any{"available": false, "url": url})
+		return
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
+	if err != nil {
+		writeJSON(w, map[string]any{"available": false, "url": url})
+		return
+	}
+	stats := parsePromMetrics(string(body))
+	stats["available"] = true
+	stats["url"] = url
+	writeJSON(w, stats)
+}
+
+// parsePromMetrics extracts key Anubis counters from Prometheus exposition text.
+func parsePromMetrics(text string) map[string]any {
+	var issued, validated, failed, proxied float64
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		name := fields[0]
+		if idx := strings.IndexByte(name, '{'); idx >= 0 {
+			name = name[:idx]
+		}
+		val, err := strconv.ParseFloat(fields[len(fields)-1], 64)
+		if err != nil {
+			continue
+		}
+		switch name {
+		case "anubis_challenges_issued":
+			issued += val
+		case "anubis_challenges_validated":
+			validated += val
+		case "anubis_failed_validations":
+			failed += val
+		case "anubis_proxied_requests_total":
+			proxied += val
+		}
+	}
+	return map[string]any{
+		"issued":    int64(issued),
+		"validated": int64(validated),
+		"failed":    int64(failed),
+		"proxied":   int64(proxied),
+	}
 }
 
 func (c *controller) handleLogStream(w http.ResponseWriter, r *http.Request) {

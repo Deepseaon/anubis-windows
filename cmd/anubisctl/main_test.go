@@ -91,3 +91,27 @@ func TestHandleEnvReadWriteAndBackup(t *testing.T) {
 		t.Fatalf("metricsURL=%q, want http://127.0.0.1:9091", got)
 	}
 }
+
+func TestParsePromMetrics(t *testing.T) {
+	sample := `
+# HELP anubis_challenges_issued Total challenges issued
+anubis_challenges_issued{method="fast"} 12
+anubis_challenges_issued{method="wasm"} 3
+anubis_challenges_validated{method="fast"} 11
+anubis_failed_validations{method="fast"} 2
+anubis_proxied_requests_total{host="example.com"} 42
+`
+	got := parsePromMetrics(sample)
+	if got["issued"].(int64) != 15 {
+		t.Fatalf("issued=%v, want 15", got["issued"])
+	}
+	if got["validated"].(int64) != 11 {
+		t.Fatalf("validated=%v, want 11", got["validated"])
+	}
+	if got["failed"].(int64) != 2 {
+		t.Fatalf("failed=%v, want 2", got["failed"])
+	}
+	if got["proxied"].(int64) != 42 {
+		t.Fatalf("proxied=%v, want 42", got["proxied"])
+	}
+}
